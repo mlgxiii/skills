@@ -19,7 +19,7 @@ with dependencies installed; set `AGENT_TESTS_CORE=/path/to/agent-tests/core`.
 
 - `scripts/validate.ts` checks structure, the `source` hash, eval coverage, and
   glob routing. It needs **no API keys**.
-- `../enforce-project-rules/scripts/run.ts eval` runs the evals through the real
+- `../agent-test-writer/scripts/run.ts eval` runs the evals through the real
   triggers and checks. It needs `agent-tests.config.yaml` and both key
   variables set. A test with no `ask` or `reason` never calls a model, so any
   non-empty placeholder value works for it.
@@ -111,7 +111,7 @@ evals:
    correct `source` hash; paste it in. Fix every error. Treat routing warnings
    (a `skip` eval matched by a glob-only trigger, a `fail` eval no glob covers)
    as bugs unless you can explain them.
-6. **Run evals:** `bun ../enforce-project-rules/scripts/run.ts eval .agents/tests/<id>`
+6. **Run evals:** `bun ../agent-test-writer/scripts/run.ts eval .agents/tests/<id>`
    from the repository root. Loop on steps 4–6 until every eval matches. Fix the
    test, never the label. If you believe a label is wrong, ask the user.
 7. **Report:** the test path, the `source` hash, each trigger and check in one

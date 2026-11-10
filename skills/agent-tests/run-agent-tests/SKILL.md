@@ -18,7 +18,7 @@ of `feuersteiner/agent-tests` with dependencies installed
 `AGENT_TESTS_CORE=/path/to/agent-tests/core`.
 
 It also needs `agent-tests.config.yaml` at the repository root (see the
-`enforce-project-rules` skill) with both key variables set. A test with no
+`agent-test-writer` skill) with both key variables set. A test with no
 `ask` or `reason` never calls a model, so placeholder key values work when every
 test is regex-only. If a test uses `ask` or `reason` and the keys are missing,
 say so and stop; don't report a partial run as complete.

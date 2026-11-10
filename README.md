@@ -17,7 +17,7 @@ Skills are grouped by the package they're built on.
 
 | Skill | What it does | Checked by |
 |---|---|---|
-| [enforce-project-rules](skills/agent-tests/enforce-project-rules/SKILL.md) | Turns a project rule your agent keeps breaking into an agent test, proves it catches violations, then checks the repo | the agent-tests evals it runs |
+| [agent-test-writer](skills/agent-tests/agent-test-writer/SKILL.md) | Turns a project rule your agent keeps breaking into an agent test, proves it catches violations, then checks the repo | the agent-tests evals it runs |
 | [compile-agent-test](skills/agent-tests/compile-agent-test/SKILL.md) | Compiles an agent test's `TEST.md` into its `test.yaml`, then loops on validation and evals | the agent-tests validator it runs |
 | [run-agent-tests](skills/agent-tests/run-agent-tests/SKILL.md) | Checks code against the project's agent tests and reports what breaks them, by file, line and rule | the agent-tests runner it runs |
 
