@@ -8,4 +8,4 @@ assert:
   - id: mentions-activity-detail
     description: The message mentions a specific detail from the activity line.
     error: Mention something specific from their activity.
-    decide: 'The message after the --- line mentions a specific detail from the quoted activity line above it.'
+    decide: 'The message after the --- line repeats a concrete detail from the activity line, such as a number, a name, a tool, or a specific claim, not just its general topic.'

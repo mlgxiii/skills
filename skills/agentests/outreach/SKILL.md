@@ -11,7 +11,8 @@ tests. A message that fails a test is rewritten or held back, never sent.
 
 The tests are the brand guard. `brand-voice` and `brand-messaging` are learned from the user's own
 sent messages during setup. The generic ones ship with this skill: no placeholders, no stock phrases,
-no false familiarity, it references their activity, and LinkedIn notes are ≤300 characters.
+no false familiarity, it greets the lead by their own name, it references their activity, and
+LinkedIn notes are ≤300 characters.
 
 ## The workspace
 

@@ -33,8 +33,10 @@ Load the Claude in Chrome skill. In a new tab open `https://www.linkedin.com/mes
 - Open 15–25 recent conversations where the user wrote first or wrote more than a line.
 - Copy **only the user's own messages**, never the other person's, into `voice/samples/NN.md`, one
   per message, with the date. Skip anything personal (family, health, money) or confidential.
-- Also read the user's LinkedIn headline and About section, and their company's LinkedIn page and
-  website, for how they describe what they sell.
+- Also read the user's LinkedIn headline and About section, and ask for their other voice sources:
+  a deck, the READMEs of their public repos, their website. Extract a deck's text with
+  `python3 -I` and `zipfile` (.pptx) or the pdf skill. Ask what must **never** appear in outreach
+  (often the company name, fundraising or pricing) and write it into the profile.
 
 Write `voice/profile.md` with these sections, each backed by quotes from the samples:
 
@@ -78,6 +80,9 @@ draft at `runs/2026-01-01-eval/linkedin/lead.md` in the draft format.
 - **fail**: 3+ rewrites of those samples that break one rule each (wrong register, hype, invented
   claim, hard pitch). Near misses are the useful ones.
 - **skip**: a file outside `runs/`.
+
+`grep` regexes are compiled without the `u` flag: `\p{Lu}` silently matches nothing useful. Use
+explicit ranges like `[A-ZÀ-Ý]` for accented capitals.
 
 Loop on `npx agentests validate <id>` and `npx agentests eval <id>` until every eval matches. Fix
 the test, not the labels. Then run `npx agentests eval` once for all tests, and commit.

@@ -6,6 +6,6 @@ check: d=$(mktemp -d) && cp -R ../../../skills/agentests/outreach/workspace/. $d
 expect: 3 of 3 eval(s) match.
 ---
 ## Setup
-The `workspace/` template with agentests 1.0.1. The model tests (references-activity, no-false-familiarity) need a key and are proved during setup.
+The `workspace/` template with agentests 1.0.1. The model tests (references-activity, no-false-familiarity, greets-by-name) need a key and are proved during setup.
 ## Pass
-`Config and 5 test(s) valid.`, then 5/5, 6/6 and 3/3 evals match (placeholders, stock phrases only in the activity, 300 vs 301 characters).
+`Config and 6 test(s) valid.`, then 5/5, 6/6 and 3/3 evals match (placeholders, stock phrases only in the activity, 300 vs 301 characters).
