@@ -1,0 +1,12 @@
+version: 1
+id: linkedin-note-length
+title: LinkedIn note length
+description: A LinkedIn connection note is at most 300 characters.
+select:
+  glob: 'runs/**/*.md'
+  grep: '^platform: linkedin\n'
+assert:
+  - id: max-300-characters
+    description: At most 300 characters after the --- line, ignoring trailing whitespace.
+    error: Cut the note to 300 characters or fewer.
+    grep: '\n---\n[\s\S]{300}[\s\S]*?\S\s*$'

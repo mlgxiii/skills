@@ -21,6 +21,12 @@ Skills are grouped by the package they're built on.
 | [compile-agent-test](skills/agent-tests/compile-agent-test/SKILL.md) | Compiles an agent test's `TEST.md` into its `test.yaml`, then loops on validation and evals | the agent-tests validator it runs |
 | [run-agent-tests](skills/agent-tests/run-agent-tests/SKILL.md) | Checks code against the project's agent tests and reports what breaks them, by file, line and rule | the agent-tests runner it runs |
 
+### [agentests](https://github.com/feuersteiner/agentests) · `skills/agentests/`
+
+| Skill | What it does | Checked by |
+|---|---|---|
+| [outreach](skills/agentests/outreach/SKILL.md) | Finds people on LinkedIn, Reddit or another network by what they recently posted, writes each a message in your own voice and company messaging, and sends only the messages that pass agentests | outreach-evals-match, gate-sends-only-clean, gate-refuses-unchecked |
+
 ### Standalone · `skills/standalone/`
 
 No package needed: the scripts run on plain Node 18+, with no install, no API key and no network.

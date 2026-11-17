@@ -1,0 +1,11 @@
+version: 1
+id: references-activity
+title: References their activity
+description: The message mentions a specific detail from the lead's quoted activity.
+select:
+  glob: 'runs/**/*.md'
+assert:
+  - id: mentions-activity-detail
+    description: The message mentions a specific detail from the activity line.
+    error: Mention something specific from their activity.
+    decide: 'The message after the --- line mentions a specific detail from the quoted activity line above it.'
