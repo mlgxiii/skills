@@ -119,3 +119,11 @@ you judged the candidates and that each violation should be confirmed before the
   repository and run `npx agentests init`, which adds a pre-commit hook. That changes the
   repository, so do it only when the user asks.
 - **Clean up:** `SCRIPT cleanup --out <out>` removes the worktree. The report and Tests stay.
+
+## Tested
+
+- PrefectHQ/prefect, the last 50 merged PRs to 25 Nov 2026, 7 rules from its `AGENTS.md` files,
+  keyless: 21 candidates (the same 21 as the benchmark's hand check), 7 violations in 4 PRs, all by
+  Devin.
+- A five-commit fixture repo built by `tests/agentests-audit/fixture-replay`: 2 of 4 commits broke
+  the rule, the out-of-scope `tests/` print is not a candidate, one violation credited to Devin.

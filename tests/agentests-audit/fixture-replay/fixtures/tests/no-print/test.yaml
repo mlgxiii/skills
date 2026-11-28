@@ -1,0 +1,12 @@
+version: 1
+id: no-print
+title: No print calls
+description: Code under src/ never calls print(); it logs through the project logger.
+select:
+  glob: 'src/**/*.py'
+assert:
+  - id: no-print-call
+    description: No print() call.
+    error: 'Use log() from src/logger.py instead of print().'
+    grep: '\bprint\('
+    decide: 'Every print( in this file is inside a comment or a string, not a call.'
