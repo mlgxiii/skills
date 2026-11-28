@@ -5,6 +5,7 @@
   "license": "MIT",
   "scripts": {
     "test": "node scripts/test.mjs",
-    "check": "node scripts/repo.mjs check"
+    "check": "node scripts/repo.mjs check",
+    "readme": "node scripts/repo.mjs readme"
   }
 }

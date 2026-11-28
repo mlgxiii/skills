@@ -1,7 +1,9 @@
 {
 	"name": "agentests",
-	"description": "Hold coding agents to your repo's own rules with agentests.",
+	"description": "Hold coding agents to your repo's own rules: audit merged PRs, turn AGENTS.md into checks, keep them trustworthy.",
 	"version": "0.1.0",
-	"author": { "name": "Lastware" },
+	"author": {
+		"name": "Lastware"
+	},
 	"license": "MIT"
 }

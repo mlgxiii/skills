@@ -59,7 +59,10 @@ Several skills read what others write. Use exactly these:
   agentests-ci.
 - `.agents/tests/<id>/PROVENANCE.md` (optional): where the rule came from (file, line, review
   comment, incident). Written by import / add-rule / review-mining, read by explain-rule.
-- Replays reuse `../agentests-audit/scripts/audit.mjs` (same plugin) rather than copying it.
+- **Every skill works on its own.** A user may install one skill and nothing else, on any repo. A
+  skill may read another skill's output when it exists (an audit's candidates.json, the overrides
+  log), but must do its own job without it. Never import or call scripts from another skill's
+  folder: copy the few functions you need (from audit.mjs, for example) into your own scripts.
 
 ## Safety
 
@@ -86,7 +89,8 @@ Several skills read what others write. Use exactly these:
 A skill is done when it has been **run for real** at least once and has at least one automated case
 in `tests/<name>/` that `node scripts/test.mjs` runs without model keys.
 
-- Real runs: a fixture repo you build under `tests/<name>/<case>/fixtures/`, or the Prefect clone at
+- Real runs: a fixture repo you build under `tests/<name>/<case>/fixtures/` (preferred: the skill
+  must not depend on any particular repo), or optionally the Prefect clone at
   `/private/tmp/claude-501/-Users-mariegerard-Documents-ceo-os/a79c64e8-1649-492e-863b-f46394015095/scratchpad/prefect-audit-test`
   (read-only: use your own git worktree or output folder, never change its checkout). The Prefect
   Tests are in `/Users/mariegerard/Documents/ceo-os/benchmarks/prefect-agentests-jev/tests/` and a
