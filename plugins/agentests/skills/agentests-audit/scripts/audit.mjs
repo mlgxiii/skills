@@ -8,13 +8,16 @@
 //   node audit.mjs replay  --out DIR [--days 30] [--prs 200] [--search 'merged:<2026-11-26'] [--agents a,b]
 //   node audit.mjs report  --out DIR
 //   node audit.mjs cleanup --out DIR
+//   node audit.mjs classify --input prs.json [--agents a,b]
 //
 // Keyless mode (default): every model stage (decide, reason) is removed before running, so agentests
 // calls no model and only grep and glob run. Its findings are candidates; the agent running this skill
 // judges each one. With --keys, the Tests run as written, with the keys from the repository's .env.
 //
-// Each PR's author is an agent (a coding agent's login, or a person's PR with an agent trailer or a
-// "Generated with" line), a bot (Renovate, release and sync bots: listed, not checked) or a person.
+// Each PR's author is an agent, a bot (Renovate, release and sync bots: listed, not checked) or a
+// person. An agent PR records why: its login, a trailer in its merge or local commit messages, a
+// marker in its body, or a coding agent as author or co-author of one of its own commits (read with
+// gh api, read-only). `classify` runs the same check on a JSON file, for PRs without GitHub.
 // Tests whose select.glob is MESSAGE_FILE are message rules: their greps run on each PR's title, body
 // and merge commit message. Until agentests checks PR messages itself, this script does it.
 
@@ -43,6 +46,7 @@ const AGENT_LOGINS = new Set([
 	'openhands-agent',
 	'sentry-junior',
 	'dane-ai-mastra',
+	'mastra-platform',
 	'sweep-ai',
 	'aider',
 	'amazon-q-developer'
@@ -56,6 +60,15 @@ const BOT_NAME =
 	/\[bot\]$|^app\/|(^|[-_])bot$|^(renovate|dependabot|github-actions|changeset|mergify|allcontributors)\b/i;
 const GENERATED_WITH =
 	/(?:generated (?:with|by)|made with) \[?(claude code|codex|cursor|devin|copilot|jules|openhands)\b/i;
+// Lines only a coding agent writes into a PR body. A body that only names a tool is not one.
+const BODY_MARKERS = [
+	[/CURSOR_AGENT_PR_BODY/, 'cursor'],
+	[/cursor\.com\/background-agent\?/i, 'cursor'],
+	[/\b(?:openai )?codex[- ]assisted\b/i, 'codex'],
+	[/chatgpt\.com\/codex\/tasks\//i, 'codex'],
+	[/app\.devin\.ai\/sessions\//i, 'devin']
+];
+const REASONS = ['login', 'trailer', 'body marker', 'commit co-author'];
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -97,27 +110,83 @@ const agentName = (name, extra, loose) => {
 	return n.match(AGENT_WORD)?.[1] ?? null;
 };
 
-const trailerAgent = (text, extra) => {
+const coAuthor = (text, extra) => {
 	for (const m of text.matchAll(/^\s*co-authored-by:\s*([^<\n]+)/gim)) {
 		const a = agentName(m[1], extra, true);
 		if (a) return a;
 	}
-	return (
-		text
-			.match(GENERATED_WITH)?.[1]
-			.toLowerCase()
-			.replace(/ code$/, '') ?? null
-	);
+	return null;
 };
 
-/** 'agent' (with the agent's name), 'bot' or 'person'. A bot's PR is a bot PR whatever its trailers say. */
-const classify = (pr, text, extra) => {
-	const login = agentName(pr.author, extra, false);
-	if (login) return { type: 'agent', agent: login };
-	if (pr.bot || BOT_NAME.test(pr.author.trim())) return { type: 'bot', agent: null };
-	const trailer = trailerAgent(text, extra);
-	return trailer ? { type: 'agent', agent: trailer } : { type: 'person', agent: null };
+const generatedWith = (text) =>
+	text
+		.match(GENERATED_WITH)?.[1]
+		.toLowerCase()
+		.replace(/ code$/, '') ?? null;
+
+const bodyMarker = (body) => {
+	for (const [re, agent] of BODY_MARKERS) if (re.test(body)) return agent;
+	return generatedWith(body);
 };
+
+/** A coding agent as author (login or name) or co-author of one of the PR's own commits. */
+const commitAgent = (commits, extra) => {
+	for (const c of commits) {
+		const a =
+			agentName(c.login ?? '', extra, false) ??
+			agentName(c.name ?? '', extra, false) ??
+			coAuthor(c.message ?? '', extra);
+		if (a) return a;
+	}
+	return null;
+};
+
+/**
+ * 'agent' (with the agent's name and the reason), 'bot' or 'person'. A bot's PR is a bot PR whatever
+ * its trailers say. `messages` are the merge and local commit messages; `commits` the PR's own
+ * commits ({ login, name, message }), or a function that fetches them, called only when needed.
+ */
+const classify = (pr, { body = '', messages = '', commits = [] }, extra) => {
+	const agent = (name, reason) => ({ type: 'agent', agent: name, reason });
+	const login = agentName(pr.author, extra, false);
+	if (login) return agent(login, 'login');
+	if (pr.bot || BOT_NAME.test(pr.author.trim())) return { type: 'bot', agent: null, reason: null };
+	const marker = bodyMarker(body);
+	if (marker) return agent(marker, 'body marker');
+	const trailer = coAuthor(`${body}\n${messages}`, extra) ?? generatedWith(messages);
+	if (trailer) return agent(trailer, 'trailer');
+	const own = commitAgent(typeof commits === 'function' ? commits() : commits, extra);
+	return own ? agent(own, 'commit co-author') : { type: 'person', agent: null, reason: null };
+};
+
+/** The PR's own commits from GitHub (read-only), fetched when called. Empty without gh or a PR number. */
+const prCommits = (state, pr) => () => {
+	if (!state.slug || !pr.number) return [];
+	const r = run(
+		'gh',
+		[
+			'api',
+			'--paginate',
+			`repos/${state.slug}/pulls/${pr.number}/commits`,
+			'-q',
+			'.[] | {login: .author.login, name: .commit.author.name, message: .commit.message} | tojson'
+		],
+		{ cwd: state.repo }
+	);
+	if (r.status !== 0) return [];
+	return r.stdout
+		.split('\n')
+		.filter(Boolean)
+		.map((l) => JSON.parse(l));
+};
+
+const parseAgents = () => {
+	const v = opt('agents');
+	return new Set(typeof v === 'string' ? v.split(',').map(normal).filter(Boolean) : []);
+};
+
+const reasonCounts = (prs) =>
+	REASONS.map((r) => [r, prs.filter((p) => p.reason === r).length]).filter(([, n]) => n);
 
 const loadState = () => {
 	const out = opt('out');
@@ -631,10 +700,7 @@ const replay = async () => {
 	const search = typeof opt('search') === 'string' ? opt('search') : undefined;
 	// A --search with its own merged: range sets the window; otherwise the last 30 days.
 	const days = opt('days') ? Number(opt('days')) : search?.includes('merged:') ? null : 30;
-	const extraOpt = opt('agents');
-	const extra = new Set(
-		typeof extraOpt === 'string' ? extraOpt.split(',').map(normal).filter(Boolean) : []
-	);
+	const extra = parseAgents();
 	snapshotTests(state);
 	const tests = await readTests(state);
 	const messageTests = Object.entries(tests).filter(([, t]) => isMessageTest(t));
@@ -663,6 +729,7 @@ const replay = async () => {
 				...meta,
 				type: 'bot',
 				agent: null,
+				reason: null,
 				status: 'bot',
 				note: 'bot PR: listed, not checked'
 			});
@@ -672,7 +739,7 @@ const replay = async () => {
 		if (!ensureCommit(state, pr.merge)) {
 			results.push({
 				...meta,
-				...classify(pr, body, extra),
+				...classify(pr, { body, commits: prCommits(state, pr) }, extra),
 				status: 'skipped',
 				note: 'commit or parent not available locally (shallow clone?)'
 			});
@@ -682,7 +749,7 @@ const replay = async () => {
 		const mergeMessage = git(state.repo, 'log', '-1', '--format=%B', pr.merge) ?? '';
 		const commitMessages =
 			git(state.repo, 'log', '-n200', '--format=%B', `${pr.merge}^1..${pr.merge}`) ?? mergeMessage;
-		const who = classify(pr, `${body}\n${commitMessages}`, extra);
+		const who = classify(pr, { body, messages: commitMessages, commits: prCommits(state, pr) }, extra);
 		const t0 = Date.now();
 		let r = { status: 0, stdout: '', stderr: '' };
 		if (codeTests) {
@@ -941,6 +1008,9 @@ const report = () => {
 		`| Bots (not checked) | ${bots.length} | | | |`,
 		'',
 		...(agentNames.size ? [`Agents: ${counts(agentNames)}.`, ''] : []),
+		...(agents.prs.length
+			? [`Agent PRs by reason: ${counts(new Map(reasonCounts(agents.prs)))}.`, '']
+			: []),
 		...(botAuthors.size ? [`Bots: ${counts(botAuthors)}.`, ''] : []),
 		'## Rules checked',
 		'',
@@ -960,7 +1030,7 @@ const report = () => {
 		'',
 		`- Each rule was compiled into an [agentests](https://github.com/feuersteiner/agentests) Test and proved on its own eval cases before the replay.`,
 		`- Merged PRs from ${windowText}: ${data.prs.length} in total. Each merge commit was checked against its parent, and only violations on lines the PR added count. Violations already in the touched files are left out.`,
-		'- Authors: a PR is an agent PR when a coding agent opened it or its commits carry an agent co-author trailer or a "Generated with" line. Bot PRs (dependency, release, docs and sync bots) are listed but not checked.',
+		"- Authors: a PR is an agent PR when a coding agent opened it (login), its merge or commit messages carry an agent co-author trailer or a \"Generated with\" line (trailer), its body carries a coding agent's marker such as Cursor's or a Devin session link (body marker), or a coding agent authored or co-authored one of its own commits (commit co-author). Bot PRs (dependency, release, docs and sync bots) are listed but not checked.",
 		...(data.tests.some((t) => t.message)
 			? ["- PR message rules were checked against each PR's title, body and merge commit message."]
 			: []),
@@ -1010,10 +1080,25 @@ const cleanup = () => {
 	console.log(`Removed the worktree. Report and Tests stay in ${state.out}.`);
 };
 
-const commands = { setup, evals, replay, report, cleanup };
+// ---- classify: the author check on a JSON list of PRs, without GitHub ----
+
+const classifyFile = () => {
+	const input = opt('input');
+	if (!input || input === true) die('pass --input prs.json');
+	const extra = parseAgents();
+	const prs = readJson(input).map((p) => ({ ...p, ...classify(p, p, extra) }));
+	for (const p of prs)
+		console.log(`${p.id ?? p.author}  ${p.type}${p.agent ? `  ${p.agent}  ${p.reason}` : ''}`);
+	const reasons = reasonCounts(prs.filter((p) => p.type === 'agent'));
+	console.log(
+		`\nAgent PRs by reason: ${reasons.map(([r, n]) => `${r} (${n})`).join(', ') || 'none'}.`
+	);
+};
+
+const commands = { setup, evals, replay, report, cleanup, classify: classifyFile };
 if (!commands[command]) {
 	console.log(
-		'Usage: node audit.mjs <setup|evals|replay|report|cleanup> [--out DIR] [--repo .] [--keys] [--days 30] [--prs 200] [--agents a,b]'
+		'Usage: node audit.mjs <setup|evals|replay|report|cleanup|classify> [--out DIR] [--repo .] [--keys] [--days 30] [--prs 200] [--agents a,b] [--input prs.json]'
 	);
 	process.exit(command ? 2 : 0);
 }

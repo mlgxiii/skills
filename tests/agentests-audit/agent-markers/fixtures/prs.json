@@ -1,0 +1,8 @@
+[
+	{ "id": "cursor-body", "author": "frank", "body": "Fixes the trace view.\n\n<!-- CURSOR_AGENT_PR_BODY_BEGIN -->\nOpen in Cursor\n<!-- CURSOR_AGENT_PR_BODY_END -->" },
+	{ "id": "codex-assisted", "author": "grace", "body": "Adds retries to the worker.\n\nOpenAI Codex assisted with this change." },
+	{ "id": "cursor-position", "author": "heidi", "body": "Keeps the cursor position when the editor reloads. Tried it in Cursor and Claude, same bug." },
+	{ "id": "agent-commit", "author": "ivan", "body": "Adds the memory API.", "commits": [{ "login": "ivan", "name": "Ivan", "message": "Add memory API\n\nCo-authored-by: mastra-platform[bot] <bot@example.com>" }] },
+	{ "id": "renovate-commit", "author": "judy", "body": "Bumps the lockfile.", "commits": [{ "login": "judy", "name": "Judy", "message": "Bump lockfile\n\nCo-authored-by: renovate[bot] <bot@renovateapp.com>" }] },
+	{ "id": "named-agent-commit", "author": "kim", "body": "Adds the CLI flag.", "commits": [{ "login": "kim", "name": "Kim", "message": "Add flag\n\nCo-authored-by: acme-coder[bot] <bot@example.com>" }] }
+]
