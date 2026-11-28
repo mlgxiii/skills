@@ -1,0 +1,12 @@
+version: 1
+id: no-false-familiarity
+title: No false familiarity
+description: The message does not claim a past meeting or conversation.
+select:
+  glob: 'runs/**/*.md'
+assert:
+  - id: no-claimed-meeting
+    description: No claim that sender and reader have met or spoken.
+    error: Remove the claim of a past meeting; you have not met.
+    grep: '\n---\n[\s\S]*([Aa]s (we|I) (discussed|mentioned|said)|[Ff]ollow(ing)?[- ]up|(([Gg]reat|[Nn]ice|[Gg]ood) (meeting|chatting|talking|to meet))|[Ll]ast time we|[Ww]hen we (met|spoke|talked|chatted)|[Rr]emember me|[Oo]ur (call|chat|conversation|meeting))'
+    decide: 'The message after the --- line does not claim that the sender and the reader have already met or spoken.'

@@ -1,0 +1,11 @@
+version: 1
+id: greets-by-name
+title: Greets by name
+description: The greeting uses the first name on the to line.
+select:
+  glob: 'runs/**/*.md'
+assert:
+  - id: name-matches
+    description: The greeting's first name is the first name on the to line.
+    error: Greet the lead by their own first name (see the to line).
+    decide: 'The first name in the greeting after the --- line is the first name of the person on the to: line.'
