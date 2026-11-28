@@ -1,0 +1,11 @@
+version: 1
+id: no-ai-attribution
+title: No AI attribution in PR messages
+description: PR titles, bodies and commit messages carry no AI co-author or "Generated with" line.
+select:
+  glob: .agents/audit/pr-message.md
+assert:
+  - id: no-ai-line
+    description: No co-author trailer or "Generated with" line naming an AI tool.
+    error: Remove the AI attribution line from the PR message.
+    grep: '^(Co-[Aa]uthored-[Bb]y:|.*[Gg]enerated with).*(Claude|Codex|Cursor|Copilot)'
