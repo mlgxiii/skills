@@ -3,7 +3,7 @@ name: run-reports-file-and-line
 skill: agent-test-writer
 description: Checking a small app reports the one violation with its file and line, and not the allowed logger or the test's own files.
 needs: AGENT_TESTS_CORE
-check: cd fixtures/app && AGENT_TESTS_CORE="$AGENT_TESTS_CORE" OPENAI_API_KEY=unused ANTHROPIC_API_KEY=unused bun ../../../../../skills/agent-tests/agent-test-writer/scripts/run.ts run .agents/tests/no-console-log src/pay.ts src/math.ts src/lib/logger.ts .agents/tests/no-console-log/test.yaml; true
+check: cd fixtures/app && AGENT_TESTS_CORE="$AGENT_TESTS_CORE" OPENAI_API_KEY=unused ANTHROPIC_API_KEY=unused bun ../../../../../drafts/agentests/agent-test-writer/scripts/run.ts run .agents/tests/no-console-log src/pay.ts src/math.ts src/lib/logger.ts .agents/tests/no-console-log/test.yaml; true
 expect: src/pay.ts:2  error
 ---
 ## Setup

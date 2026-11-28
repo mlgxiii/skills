@@ -2,7 +2,7 @@
 name: outreach-evals-match
 skill: outreach
 description: The shipped workspace validates, and its regex-only tests match every eval.
-check: d=$(mktemp -d) && cp -R ../../../skills/agentests/outreach/workspace/. $d/ && cd $d && npm i -s -D agentests@1.0.1 >/dev/null 2>&1 && npx agentests validate && for t in no-placeholders no-stock-phrases linkedin-note-length; do OPENAI_API_KEY=unused npx agentests eval $t | tail -1 || exit 1; done
+check: d=$(mktemp -d) && cp -R ../../../plugins/lastware-work/skills/outreach/workspace/. $d/ && cd $d && npm i -s -D agentests@1.0.1 >/dev/null 2>&1 && npx agentests validate && for t in no-placeholders no-stock-phrases linkedin-note-length; do OPENAI_API_KEY=unused npx agentests eval $t | tail -1 || exit 1; done
 expect: 3 of 3 eval(s) match.
 ---
 ## Setup
