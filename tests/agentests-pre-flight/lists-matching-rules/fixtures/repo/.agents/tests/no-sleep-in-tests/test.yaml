@@ -1,0 +1,11 @@
+version: 1
+id: no-sleep-in-tests
+title: Tests do not sleep to wait
+description: Tests under tests/ never sleep to wait for a result; they use wait_for() from acme.testing. sleep(0) is allowed.
+select:
+  glob: 'tests/**/*.py'
+assert:
+  - id: no-sleep
+    description: No nonzero sleep() call in a test.
+    error: 'Replace the sleep with wait_for() from acme.testing.'
+    grep: '\bsleep\((?!0\))'

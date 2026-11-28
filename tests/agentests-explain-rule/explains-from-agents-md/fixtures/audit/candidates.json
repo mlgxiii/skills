@@ -1,0 +1,4 @@
+{"candidates":[
+{"pr":12,"path":"src/acme/report.py","test":"no-print","assertion":"no-print-call","snippets":[{"line":5,"added":true,"text":"print(total)"}],"verdict":"violation","note":"print in report()"},
+{"pr":13,"path":"src/acme/cli.py","test":"no-print","assertion":"no-print-call","snippets":[],"verdict":"false-alarm","note":"__main__ block"}
+]}
