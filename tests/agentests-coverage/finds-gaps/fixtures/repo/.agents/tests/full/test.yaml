@@ -1,0 +1,11 @@
+version: 1
+id: full
+title: full
+description: fixture
+select:
+  glob: 'src/**/*.py'
+assert:
+  - id: no-print
+    description: d
+    error: e
+    grep: '\bprint\('

@@ -1,0 +1,18 @@
+{
+	"tests/test_retry.py:no-mock-internals/mocks-only-externals": {
+		"verdict": "false-alarm",
+		"note": "Stubs asyncio.sleep as the worker sees it, allowed"
+	},
+	"tests/test_socket.py:no-mock-internals/mocks-only-externals": {
+		"verdict": "false-alarm",
+		"note": "Wraps the network connection, allowed"
+	},
+	"tests/test_save.py:no-mock-internals/mocks-only-externals": {
+		"verdict": "violation",
+		"note": "Mocks the app's own database writer"
+	},
+	"tests/test_store.py:no-mock-internals/mocks-only-externals": {
+		"verdict": "violation",
+		"note": "Mocks the app's own store"
+	}
+}

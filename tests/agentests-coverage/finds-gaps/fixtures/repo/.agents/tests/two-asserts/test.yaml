@@ -1,0 +1,19 @@
+version: 1
+id: two-asserts
+title: two-asserts
+description: fixture
+select:
+  glob: 'src/**/*.py'
+assert:
+  - id: no-print
+    description: d
+    error: e
+    grep: '\bprint\('
+  - id: no-pprint
+    description: d
+    error: e
+    grep: '\bpprint\('
+  - id: no-eval
+    description: d
+    error: e
+    grep: '\beval\('
