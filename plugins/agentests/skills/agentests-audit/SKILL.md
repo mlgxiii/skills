@@ -1,26 +1,21 @@
 ---
 name: agentests-audit
-description: Audit a repository against its own agent rules. Reads AGENTS.md, CLAUDE.md and similar files, compiles 5 to 7 checkable rules into agentests Tests, replays the last 50 merged PRs, and reports which PRs broke a rule, and whether a coding agent wrote them. Read-only, and needs no API key. Use when the user asks "does my agent follow AGENTS.md?", "audit my repo against our rules", "which PRs broke our conventions?", or wants to see what agentests would catch before installing it.
+description: Audit a repository against its own agent rules. Reads AGENTS.md, CLAUDE.md and similar files, compiles 5 to 7 checkable rules into agentests Tests, replays the last 50 merged PRs, and reports which PRs broke a rule and whether a coding agent wrote them. Read-only, no API key. Use when the user asks "does my agent follow AGENTS.md?", "audit my repo against our rules" or "which PRs broke our conventions?".
 ---
 
 # agentests audit
 
-Find out how often merged PRs break the repository's own written rules. The output is a report,
-`AUDIT.md`: which PRs broke which rule, where, and who wrote them.
+You told your agents the rules. This shows how often they broke them: which merged PRs broke which
+rule, where, and who wrote them. The output is one report, `AUDIT.md`.
 
-**Never change the user's repository.** All work happens in a detached git worktree and an output
-folder outside the repository (`scripts/audit.mjs` creates both). Never comment on PRs or issues, and
-never push. The report is for the user; what they share is their decision.
+**Never change the user's repository.** Everything happens in a detached git worktree and an output
+folder outside it. Never comment on PRs or issues, never push. What gets shared is the user's call.
 
-## Requirements
+Needs Node 22+ and git. `gh`, signed in, lists merged PRs; without it the replay uses first-parent
+history. No API key: by default only agentests' grep and glob stages run, and you judge what they
+find. `--keys` on `setup` runs the model stages too, with the keys from the user's `.env`.
 
-- Node 22 or later, and git. The GitHub CLI (`gh`), signed in, to list merged PRs; without it the
-  replay uses first-parent history instead.
-- No API key. By default the audit is **keyless**: agentests runs only its grep and glob stages, and
-  you judge the candidates it finds. If the user wants agentests' model stages to run (their
-  `.env` must hold the keys their config names), add `--keys` to `setup`.
-
-`SCRIPT` below means `node <this skill's folder>/scripts/audit.mjs`.
+`SCRIPT` means `node <this skill's folder>/scripts/audit.mjs`.
 
 ## 1. Set up
 
@@ -28,44 +23,38 @@ never push. The report is for the user; what they share is their decision.
 SCRIPT setup --repo <repository root>
 ```
 
-It installs agentests into the output folder, creates the worktree, and prints both paths. Use the
-printed `out` folder as `--out` in every later step.
+It installs agentests into the output folder, creates the worktree and prints both paths. Pass the
+printed `out` folder as `--out` from here on.
 
 ## 2. Pick the rules
 
-Read every agent rules file: `AGENTS.md` and `CLAUDE.md` at any depth, `.cursor/rules/`,
+Read every rules file: `AGENTS.md` and `CLAUDE.md` at any depth, `.cursor/rules/`,
 `.github/copilot-instructions.md`, `.windsurfrules`, `GEMINI.md`. Pick **5 to 7** rules that:
 
-- can be seen in the code a PR adds (not process rules such as "run the tests first" or "ask before
-  large changes");
-- are concrete enough that two reviewers would agree on a violation;
-- are **not** already enforced by the repository's linter, formatter or type checker (check their
-  configs: a rule ruff or ESLint already enforces will find nothing);
-- are likely to be broken: conventions that differ from the language's default habits are the best
-  candidates (a project logger instead of `logging.getLogger`, no `datetime.now()` without a time
-  zone, no sleeps in tests, typed test parameters).
+- show in the code a PR adds (not process rules like "run the tests first");
+- two reviewers would agree on;
+- no linter, formatter or type checker already enforces (check their configs);
+- are likely to be broken: conventions that differ from the language's habits, such as a project
+  logger, no naive `datetime.now()`, no sleeps in tests, typed test parameters.
 
-Tell the user which rules you picked, with the file and line each comes from, and why you left the
-others out, in a short list. Then continue; the audit changes nothing, so it needs no approval.
+List the picks for the user, each with its file and line, and why you left the others out. Carry on
+without waiting: the audit changes nothing.
 
-## 3. Compile each rule into a Test
+## 3. Write a Test per rule
 
-For each rule, in the worktree printed by `setup`:
+In the worktree, for each rule:
 
 ```sh
-cd <worktree> && node <out>/tools/node_modules/agentests/dist/cli/index.js compile <test-id>
+node <out>/tools/node_modules/agentests/dist/cli/index.js compile <test-id>
 ```
 
-It prints the full instructions for writing `.agents/tests/<test-id>/`: a `TEST.md` with the rule in
-plain language, the `test.yaml` that runs, and evals. Follow them, plus these audit rules:
+Follow the instructions it prints, plus these:
 
-- Quote the rule's source in `TEST.md` (file and line), and its stated exceptions.
-- **Every assertion needs a `grep`** that matches every possible violation. It can be broad: the
-  grep picks candidates, and `decide` (or you, in keyless mode) judges them. An assertion without a
-  grep cannot run keyless and is left out.
-- Scope `select.glob` to the files the rule covers (for example `tests/**/*.py`).
-- Write at least one `fail` eval, one `pass` eval that is a near miss (looks like a violation but
-  is allowed), and one `skip` eval (a file outside the rule's scope).
+- Quote the rule's source (file and line) and its exceptions in `TEST.md`.
+- **Every assertion has a `grep`** that matches every possible violation. Broad is fine: grep picks
+  candidates, you judge them. An assertion without a grep can't run keyless.
+- Scope `select.glob` to the files the rule covers.
+- At least one `fail` eval, one near-miss `pass` eval and one `skip` eval.
 
 ## 4. Prove the Tests
 
@@ -73,8 +62,8 @@ plain language, the `test.yaml` that runs, and evals. Follow them, plus these au
 SCRIPT evals --out <out>
 ```
 
-Keyless, a Test holds when grep catches every `fail` eval and every `skip` eval is skipped. Near
-misses that grep flags are expected: you judge those in step 6. Fix and rerun until all Tests hold.
+A Test holds when grep catches every `fail` eval and skips every `skip` eval. Near misses grep flags
+are fine: you judge them in step 6. Fix and rerun until every Test holds.
 
 ## 5. Replay the merged PRs
 
@@ -82,26 +71,22 @@ misses that grep flags are expected: you judge those in step 6. Fix and rerun un
 SCRIPT replay --out <out> [--prs 50]
 ```
 
-For each merged PR, it checks out the merge commit in the worktree and runs agentests against the
-parent. Only violations the PR **added** become candidates: violations already in the touched
-files are left out by comparing grep matches at the merge commit and at its parent. It also records
-whether a coding agent wrote the PR (bot authors such as Devin or Copilot, or co-author trailers
-such as Claude Code). Expect a few seconds per PR.
+Each merge commit is checked against its parent. Only what the PR **added** counts: violations
+already in the touched files are left out. Each PR is marked when a coding agent wrote it (Devin,
+Copilot, Claude Code trailers and the like). A few seconds per PR.
 
 ## 6. Judge every candidate
 
-Open `<out>/candidates.json`. Each candidate has the rule, the check, and `snippets`: the lines the
-PR added that matched, with line numbers. For each one, set:
+In `<out>/candidates.json`, each candidate has the rule, the check and the added lines that matched.
+Set for each:
 
-- `verdict`: `"violation"` only when an added line breaks the rule as written, its exceptions
-  included. Otherwise `"false-alarm"`. When the snippet is not enough, read the file at the merge
-  commit: `git -C <worktree> show <merge>:<path>`.
-- `note`: for a violation, one plain sentence saying what broke, such as "Untyped `flow_run`
-  parameter in `test_retries`". For a false alarm, why it is allowed.
+- `verdict`: `"violation"` only when an added line breaks the rule as written, exceptions included.
+  Otherwise `"false-alarm"`. If the snippet isn't enough: `git -C <worktree> show <merge>:<path>`.
+- `note`: one plain sentence, such as "Untyped `flow_run` parameter in `test_retries`", or why
+  it's allowed.
 
-Be strict and consistent: the report's value is that every violation holds up when the user checks
-it. If one rule produces mostly false alarms, say so in its notes: it needs a narrower check, and
-that is a finding too.
+Be strict. Every violation has to hold up when the user checks it. A rule that gives mostly false
+alarms needs a narrower check: say so, that's a finding too.
 
 ## 7. Report
 
@@ -109,21 +94,19 @@ that is a finding too.
 SCRIPT report --out <out>
 ```
 
-It writes `<out>/AUDIT.md`. Show the user the headline (how many of the PRs broke a rule, and how
-many of those a coding agent wrote) and the violations table, and give the path. Say plainly that
-you judged the candidates and that each violation should be confirmed before the report is shared.
+Show the headline (how many PRs broke a rule, how many of those an agent wrote), the violations
+table and the path to `AUDIT.md`. Say that you judged the candidates and each violation should be
+confirmed before the report is shared.
 
-## 8. Next steps (offer, don't do)
+## 8. Offer next steps
 
-- **Keep the rules from being broken again:** copy `<out>/tests/` to `.agents/tests/` in the
-  repository and run `npx agentests init`, which adds a pre-commit hook. That changes the
-  repository, so do it only when the user asks.
+- **Keep the rules from being broken again:** copy `<out>/tests/` to `.agents/tests/` and run
+  `npx agentests init` for the pre-commit hook. Only when the user asks: it changes their repo.
 - **Clean up:** `SCRIPT cleanup --out <out>` removes the worktree. The report and Tests stay.
 
 ## Tested
 
-- PrefectHQ/prefect, the last 50 merged PRs to 25 Nov 2026, 7 rules from its `AGENTS.md` files,
-  keyless: 21 candidates (the same 21 as the benchmark's hand check), 7 violations in 4 PRs, all by
-  Devin.
-- A five-commit fixture repo built by `tests/agentests-audit/fixture-replay`: 2 of 4 commits broke
-  the rule, the out-of-scope `tests/` print is not a candidate, one violation credited to Devin.
+- PrefectHQ/prefect, last 50 merged PRs to 25 Nov 2026, 7 rules from its `AGENTS.md` files, keyless:
+  21 candidates (the same 21 as the benchmark's hand check), 7 violations in 4 PRs, all by Devin.
+- The fixture repo in `tests/agentests-audit/fixture-replay`: 2 of 4 commits broke the rule, the
+  out-of-scope print is not a candidate, one violation credited to Devin.

@@ -88,7 +88,7 @@ someone was already contacted. `activity` is a short verbatim quote (one line, â
      login prompt, or UI you don't recognize. Report where you stopped.
 7. **Record.** `git add runs sent.jsonl && git commit -m "outreach: <run>"`.
 8. **Report** a table: lead, platform, the activity you used, status (sent / blocked: finding /
-   skipped: reason / not sent: why). Then totals, and the blocked drafts' text so the user can fix
+   skipped: reason / not sent: why), the totals, and the blocked drafts' text so the user can fix
    and send them by hand.
 
 ## Rules
