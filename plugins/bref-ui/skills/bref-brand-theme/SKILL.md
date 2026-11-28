@@ -1,12 +1,12 @@
 ---
 name: bref-brand-theme
-description: Make a Bref UI (Svelte 5) app look like a brand by turning its colors and fonts, taken from a website, logo, screenshot, brand guide or hex codes, into a Bref Theme palette and font setup. Then check every text and background pair Bref will draw, in light and dark mode, for WCAG AA contrast, and fix the ones that fail without changing the hue. Use when the user wants Bref to match their brand, site or style, asks for a custom Bref theme or palette, or says Bref "doesn't look like my app".
+description: Make a Bref UI (Svelte 5) app look like a brand by turning its colors and fonts, taken from a website, logo, screenshot, brand guide or hex codes, into a Bref Theme palette and font setup, check every text and background pair Bref will draw, in light and dark mode, for WCAG AA contrast, and fix the ones that fail without changing the hue. Use when the user wants Bref to match their brand, site or style, asks for a custom Bref theme or palette, or says Bref "doesn't look like my app".
 ---
 
 # Match a brand in Bref UI
 
 Turn a brand into Bref's theme: 9 color roles for light and dark mode, plus fonts.
-Then prove that every button, pill and text color Bref draws from them stays
+Every button, pill and text color Bref draws from them has to stay
 readable. Brand colors often fail contrast as they are. Bright oranges, greens
 and yellows are the usual ones. Fix them by changing the lightness and keeping
 the hue, and tell the user exactly what changed.
@@ -179,7 +179,7 @@ Check that:
 - the fonts loaded (no system font where a brand font should be)
 - the status pills still read as info, success, warning and error
 
-Then delete the preview route and the `screenshots/` folder, unless the user
+Delete the preview route and the `screenshots/` folder, unless the user
 wants to keep them. Don't leave files the user didn't ask for.
 
 ## 7. Report
