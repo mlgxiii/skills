@@ -5,13 +5,18 @@
 //
 //   node audit.mjs setup   [--repo .] [--out DIR] [--keys]
 //   node audit.mjs evals   --out DIR
-//   node audit.mjs replay  --out DIR [--prs 50] [--search 'merged:<2026-11-26']
+//   node audit.mjs replay  --out DIR [--days 30] [--prs 200] [--search 'merged:<2026-11-26'] [--agents a,b]
 //   node audit.mjs report  --out DIR
 //   node audit.mjs cleanup --out DIR
 //
 // Keyless mode (default): every model stage (decide, reason) is removed before running, so agentests
 // calls no model and only grep and glob run. Its findings are candidates; the agent running this skill
 // judges each one. With --keys, the Tests run as written, with the keys from the repository's .env.
+//
+// Each PR's author is an agent (a coding agent's login, or a person's PR with an agent trailer or a
+// "Generated with" line), a bot (Renovate, release and sync bots: listed, not checked) or a person.
+// Tests whose select.glob is MESSAGE_FILE are message rules: their greps run on each PR's title, body
+// and merge commit message. Until agentests checks PR messages itself, this script does it.
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -20,10 +25,37 @@ import path from 'node:path';
 
 const PLACEHOLDER = 'agentests-audit-keyless';
 const INSTALLED = '.installed-by-audit';
-const AGENT_PATTERN =
-	/\b(devin|copilot|codex|cursor|claude|jules|sweep|aider|openhands|coderabbit|gemini|amp)\b/i;
-const TRAILER_PATTERN =
-	/co-authored-by:[^\n]*\b(claude|codex|cursor|devin|copilot|jules|aider|openhands|gemini|amp)\b|generated with \[?claude code/i;
+const MESSAGE_FILE = '.agents/audit/pr-message.md';
+// Logins of coding agents, without app/ and [bot]. --agents adds a repository's own.
+const AGENT_LOGINS = new Set([
+	'devin-ai-integration',
+	'devin',
+	'copilot',
+	'copilot-swe-agent',
+	'claude',
+	'codex',
+	'chatgpt-codex-connector',
+	'cursor',
+	'cursor-agent',
+	'jules',
+	'google-labs-jules',
+	'openhands',
+	'openhands-agent',
+	'sentry-junior',
+	'dane-ai-mastra',
+	'sweep-ai',
+	'aider',
+	'amazon-q-developer'
+]);
+// A word that names a coding agent, in a co-author trailer.
+const AGENT_WORD = /\b(claude|codex|cursor|devin|copilot|jules|openhands|aider)\b/i;
+// Names that contain an agent's word but belong to a bot that is not a coding agent.
+const NOT_AGENT =
+	/release|renovate|dependabot|changeset|github-actions|sync|docs|automation|mintlify/i;
+const BOT_NAME =
+	/\[bot\]$|^app\/|(^|[-_])bot$|^(renovate|dependabot|github-actions|changeset|mergify|allcontributors)\b/i;
+const GENERATED_WITH =
+	/(?:generated (?:with|by)|made with) \[?(claude code|codex|cursor|devin|copilot|jules|openhands)\b/i;
 
 const args = process.argv.slice(2);
 const command = args[0];
@@ -46,6 +78,46 @@ const git = (cwd, ...argv) => {
 };
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 const writeJson = (p, v) => fs.writeFileSync(p, JSON.stringify(v, null, '\t') + '\n');
+
+// ---- author types ----
+
+const normal = (name) =>
+	name
+		.trim()
+		.toLowerCase()
+		.replace(/^app\//, '')
+		.replace(/\[bot\]$/, '')
+		.trim();
+
+/** The agent a login or co-author name stands for, or null. Words count only in trailers (`loose`). */
+const agentName = (name, extra, loose) => {
+	const n = normal(name);
+	if (AGENT_LOGINS.has(n) || extra.has(n)) return n;
+	if (!loose || NOT_AGENT.test(n)) return null;
+	return n.match(AGENT_WORD)?.[1] ?? null;
+};
+
+const trailerAgent = (text, extra) => {
+	for (const m of text.matchAll(/^\s*co-authored-by:\s*([^<\n]+)/gim)) {
+		const a = agentName(m[1], extra, true);
+		if (a) return a;
+	}
+	return (
+		text
+			.match(GENERATED_WITH)?.[1]
+			.toLowerCase()
+			.replace(/ code$/, '') ?? null
+	);
+};
+
+/** 'agent' (with the agent's name), 'bot' or 'person'. A bot's PR is a bot PR whatever its trailers say. */
+const classify = (pr, text, extra) => {
+	const login = agentName(pr.author, extra, false);
+	if (login) return { type: 'agent', agent: login };
+	if (pr.bot || BOT_NAME.test(pr.author.trim())) return { type: 'bot', agent: null };
+	const trailer = trailerAgent(text, extra);
+	return trailer ? { type: 'agent', agent: trailer } : { type: 'person', agent: null };
+};
 
 const loadState = () => {
 	const out = opt('out');
@@ -252,38 +324,69 @@ const parseEvalOutput = (text) => {
 	return results;
 };
 
+const readTests = async (state) => {
+	const { parseTest } = await agentests(state);
+	const tests = {};
+	const dir = path.join(state.out, 'tests');
+	for (const id of fs.readdirSync(dir)) {
+		const f = path.join(dir, id, 'test.yaml');
+		if (fs.existsSync(f)) tests[id] = parseTest(fs.readFileSync(f, 'utf8'));
+	}
+	return tests;
+};
+
+/** A message rule's evals, checked here: agentests skips files under .agents/. */
+const messageEvals = (state, id, test) => {
+	const dir = path.join(state.out, 'tests', id, 'evals');
+	if (!fs.existsSync(dir)) return [];
+	return fs
+		.readdirSync(dir)
+		.filter((e) => fs.existsSync(path.join(dir, e, 'eval.yaml')))
+		.map((e) => {
+			const yaml = fs.readFileSync(path.join(dir, e, 'eval.yaml'), 'utf8');
+			const expected = yaml.match(/^expect:\s*['"]?(\w+)/m)?.[1];
+			const file = path.join(dir, e, MESSAGE_FILE);
+			const r = fs.existsSync(file) ? checkMessage(test, fs.readFileSync(file, 'utf8')) : null;
+			const got = r === null ? 'skip' : r.length ? 'fail' : 'pass';
+			return { eval: e, ok: expected === got, expected, got };
+		});
+};
+
 const evals = async () => {
 	const state = loadState();
 	snapshotTests(state);
+	const tests = await readTests(state);
 	const scratch = fs.mkdtempSync(path.join(state.out, 'evals-'));
 	const dropped = await installTests(state, scratch);
 	let problems = 0;
 	for (const id of fs
 		.readdirSync(testsIn(scratch))
 		.filter((d) => fs.statSync(path.join(testsIn(scratch), d)).isDirectory())) {
-		const r = cli(state, ['eval', id], scratch);
-		const results = parseEvalOutput(r.stdout + r.stderr);
+		const message = tests[id] && isMessageTest(tests[id]);
+		const r = message ? null : cli(state, ['eval', id], scratch);
+		const results = message
+			? messageEvals(state, id, tests[id])
+			: parseEvalOutput(r.stdout + r.stderr);
 		if (!results.length) {
-			console.log(
-				`${id}: no eval results\n${(r.stdout + r.stderr).trim().split('\n').slice(-5).join('\n')}`
-			);
+			const tail = r ? (r.stdout + r.stderr).trim().split('\n').slice(-5).join('\n') : 'no evals/';
+			console.log(`${id}: no eval results\n${tail}`);
 			problems++;
 			continue;
 		}
 		// Keyless: grep must still catch every expected failure and skip what should be skipped.
-		// A near miss that grep flags is fine: you judge it.
+		// A near miss that grep flags is fine: you judge it. Message rules always run keyless.
+		const keyless = state.mode === 'keyless' || message;
 		const bad = results.filter((x) =>
-			state.mode === 'keys'
-				? !x.ok
-				: (x.expected === 'fail' && x.got !== 'fail') || (x.expected === 'skip' && x.got !== 'skip')
+			keyless
+				? (x.expected === 'fail' && x.got !== 'fail') || (x.expected === 'skip' && x.got !== 'skip')
+				: !x.ok
 		);
 		problems += bad.length;
-		const nearMisses =
-			state.mode === 'keyless'
-				? results.filter((x) => x.expected === 'pass' && x.got === 'fail').length
-				: 0;
+		const nearMisses = keyless
+			? results.filter((x) => x.expected === 'pass' && x.got === 'fail').length
+			: 0;
 		console.log(
-			`${id}: ${results.length - bad.length}/${results.length} ok${nearMisses ? `, ${nearMisses} near miss(es) left for you to judge` : ''}`
+			`${id}${message ? ' (message rule)' : ''}: ${results.length - bad.length}/${results.length} ok${nearMisses ? `, ${nearMisses} near miss(es) left for you to judge` : ''}`
 		);
 		for (const b of bad) console.log(`  ✗ ${b.eval}: expected ${b.expected}, got ${b.got}`);
 	}
@@ -299,8 +402,13 @@ const evals = async () => {
 
 // ---- replay ----
 
-const listPrs = (state, limit, search) => {
+const isBot = (pr, extra) =>
+	!agentName(pr.author, extra, false) && (pr.bot || BOT_NAME.test(pr.author.trim()));
+
+const listPrs = (state, { limit, days, search }) => {
+	const since = days ? new Date(Date.now() - days * 864e5).toISOString().slice(0, 10) : null;
 	if (state.slug) {
+		const query = [search, since && `merged:>=${since}`].filter(Boolean).join(' ');
 		const r = run(
 			'gh',
 			[
@@ -312,9 +420,9 @@ const listPrs = (state, limit, search) => {
 				'merged',
 				'--limit',
 				String(limit),
-				...(search ? ['--search', search] : []),
+				...(query ? ['--search', query] : []),
 				'--json',
-				'number,title,url,author,mergeCommit,mergedAt'
+				'number,title,body,url,author,mergeCommit,mergedAt'
 			],
 			{ cwd: state.repo }
 		);
@@ -324,6 +432,7 @@ const listPrs = (state, limit, search) => {
 				.map((p) => ({
 					number: p.number,
 					title: p.title,
+					body: p.body ?? '',
 					url: p.url,
 					author: p.author?.login ?? 'unknown',
 					bot: !!p.author?.is_bot,
@@ -339,6 +448,7 @@ const listPrs = (state, limit, search) => {
 			'log',
 			'--first-parent',
 			`-n${limit}`,
+			...(since ? [`--since=${since}`] : []),
 			'--format=%H%x09%an%x09%cI%x09%s',
 			'HEAD'
 		) ?? '';
@@ -348,7 +458,7 @@ const listPrs = (state, limit, search) => {
 		.filter(Boolean)
 		.map((l) => {
 			const [merge, author, mergedAt, title] = l.split('\t');
-			return { number: null, title, url: null, author, bot: false, merge, mergedAt };
+			return { number: null, title, body: '', url: null, author, bot: false, merge, mergedAt };
 		});
 };
 
@@ -362,14 +472,6 @@ const ensureCommit = (state, oid) => {
 	return git(state.repo, 'cat-file', '-e', `${oid}^1^{commit}`) !== null;
 };
 
-const whoWrote = (state, pr) => {
-	// Bots such as Renovate or a CI bot are not coding agents: only names of known agents count.
-	if (AGENT_PATTERN.test(pr.author)) return pr.author.replace(/^app\//, '');
-	const body = git(state.repo, 'log', '-1', '--format=%B', pr.merge) ?? '';
-	const m = body.match(TRAILER_PATTERN);
-	return m ? (m[1] ?? 'claude').toLowerCase() : null;
-};
-
 const patterns = (grep) => (grep === undefined ? [] : Array.isArray(grep) ? grep : [grep]);
 const regexes = (grep) =>
 	patterns(grep).flatMap((p) => {
@@ -379,9 +481,98 @@ const regexes = (grep) =>
 			return [];
 		}
 	});
-const countMatches = (res, text) => res.reduce((n, re) => n + (text.match(re) ?? []).length, 0);
+const isMessageTest = (test) => patterns(test.select?.glob).includes(MESSAGE_FILE);
 
-/** Line numbers (at the merge commit) of every line the PR added to `file`. */
+/** The 1-based line of a character offset in `text`. */
+const lineIndex = (text) => {
+	const starts = [0];
+	for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1);
+	return (offset) => {
+		let lo = 0,
+			hi = starts.length - 1;
+		while (lo < hi) {
+			const mid = (lo + hi + 1) >> 1;
+			if (starts[mid] <= offset) lo = mid;
+			else hi = mid - 1;
+		}
+		return lo + 1;
+	};
+};
+
+/** Each grep match in `text` as the range of lines it covers. */
+const matchRanges = (res, text) => {
+	const lineAt = lineIndex(text);
+	const ranges = [];
+	for (const re of res)
+		for (const m of text.matchAll(re)) {
+			const first = lineAt(m.index);
+			const last = lineAt(m.index + Math.max(m[0].length - 1, 0));
+			ranges.push(Array.from({ length: last - first + 1 }, (_, k) => first + k));
+		}
+	return ranges;
+};
+
+/**
+ * A message rule on one PR message (title, body, merge commit message). null when select.grep skips
+ * it, else one entry per assertion whose grep matches. Keyless: only grep runs.
+ */
+const checkMessage = (test, text) => {
+	const sel = regexes(test.select?.grep);
+	if (sel.length && !sel.some((re) => text.search(re) !== -1)) return null;
+	const lines = text.split('\n');
+	return test.assert
+		.filter((a) => a.grep !== undefined)
+		.flatMap((a) => {
+			const nums = [...new Set(matchRanges(regexes(a.grep), text).flat())]
+				.filter((n) => lines[n - 1].trim())
+				.sort((x, y) => x - y);
+			return nums.length
+				? [
+						{
+							assertion: a,
+							snippets: nums
+								.slice(0, 12)
+								.map((n) => ({ line: n, added: true, text: lines[n - 1].trim().slice(0, 240) }))
+						}
+					]
+				: [];
+		});
+};
+
+/** Line numbers (at the merge commit) of every line the PR added, per file. Renames are not additions. */
+const addedByFile = (state, pr) => {
+	const diff =
+		git(
+			state.repo,
+			'diff',
+			'-U0',
+			'-M',
+			'--no-color',
+			'--no-ext-diff',
+			`${pr.merge}^1`,
+			pr.merge
+		) ?? '';
+	const files = new Map();
+	let added = null;
+	let line = 0;
+	let prev = '';
+	for (const l of diff.split('\n')) {
+		if (l.startsWith('diff --git')) added = null;
+		else if (l.startsWith('+++ ') && prev.startsWith('--- ')) {
+			const p = l.slice(4);
+			added = p === '/dev/null' ? null : new Set();
+			if (added) files.set(p.replace(/^b\//, ''), added);
+		} else {
+			const h = l.match(/^@@ -\d+(?:,\d+)? \+(\d+)/);
+			if (h) line = Number(h[1]);
+			else if (added && l.startsWith('+')) added.add(line++);
+		}
+		prev = l;
+	}
+	return files;
+};
+
+/** Fallback for a path the whole-PR diff didn't name plainly (quoted names). */
 const addedLines = (state, pr, file) => {
 	const diff = git(state.repo, 'diff', '-U0', `${pr.merge}^1`, pr.merge, '--', file) ?? '';
 	const added = new Set();
@@ -396,12 +587,10 @@ const addedLines = (state, pr, file) => {
 
 /**
  * What the PR added that the assertion's grep matches: each match in the file at the merge commit
- * that touches an added line, shown as those lines. Works for greps that span several lines.
- * Without a grep, the first added lines are shown instead.
+ * that covers an added line, shown as those lines. A PR that removes one violation and adds another
+ * in the same file still counts. Without a grep, the first added lines are shown instead.
  */
-const addedMatches = (state, pr, file, res) => {
-	const added = addedLines(state, pr, file);
-	const text = git(state.repo, 'show', `${pr.merge}:${file}`) ?? '';
+const addedMatches = (text, added, res) => {
 	const lines = text.split('\n');
 	const show = (nums) =>
 		nums.map((n) => ({
@@ -409,32 +598,16 @@ const addedMatches = (state, pr, file, res) => {
 			added: added.has(n),
 			text: (lines[n - 1] ?? '').trim().slice(0, 240)
 		}));
-	if (!res.length) return show([...added].slice(0, 12));
-	const starts = [0];
-	for (let i = 0; i < text.length; i++) if (text[i] === '\n') starts.push(i + 1);
-	const lineAt = (offset) => {
-		let lo = 0,
-			hi = starts.length - 1;
-		while (lo < hi) {
-			const mid = (lo + hi + 1) >> 1;
-			if (starts[mid] <= offset) lo = mid;
-			else hi = mid - 1;
-		}
-		return lo + 1;
-	};
+	if (!res.length) return { touched: true, snippets: show([...added].slice(0, 12)) };
 	const hits = new Set();
-	for (const re of res)
-		for (const m of text.matchAll(re)) {
-			const first = lineAt(m.index);
-			const last = lineAt(m.index + Math.max(m[0].length - 1, 0));
-			const range = Array.from({ length: last - first + 1 }, (_, k) => first + k);
-			// A long match (a function down to its import) shows its first line and its last three.
-			if (range.some((n) => added.has(n)))
-				(range.length > 4 ? [range[0], ...range.slice(-3)] : range).forEach((n) => hits.add(n));
-			if (m[0].length === 0) re.lastIndex++;
-		}
-
-	return show([...hits].sort((a, b) => a - b).slice(0, 12));
+	let touched = false;
+	for (const range of matchRanges(res, text)) {
+		if (!range.some((n) => added.has(n))) continue;
+		touched = true;
+		// A long match (a function down to its import) shows its first line and its last three.
+		(range.length > 4 ? [range[0], ...range.slice(-3)] : range).forEach((n) => hits.add(n));
+	}
+	return { touched, snippets: show([...hits].sort((a, b) => a - b).slice(0, 12)) };
 };
 
 const parseFindings = (text) => {
@@ -454,19 +627,28 @@ const parseFindings = (text) => {
 
 const replay = async () => {
 	const state = loadState();
-	const limit = Number(opt('prs', 50));
+	const limit = Number(opt('prs', 200));
+	const search = typeof opt('search') === 'string' ? opt('search') : undefined;
+	// A --search with its own merged: range sets the window; otherwise the last 30 days.
+	const days = opt('days') ? Number(opt('days')) : search?.includes('merged:') ? null : 30;
+	const extraOpt = opt('agents');
+	const extra = new Set(
+		typeof extraOpt === 'string' ? extraOpt.split(',').map(normal).filter(Boolean) : []
+	);
 	snapshotTests(state);
-	const { parseTest } = await agentests(state);
-	const tests = {};
-	for (const id of fs.readdirSync(path.join(state.out, 'tests'))) {
-		const f = path.join(state.out, 'tests', id, 'test.yaml');
-		if (fs.existsSync(f)) tests[id] = parseTest(fs.readFileSync(f, 'utf8'));
-	}
-	const search = opt('search');
-	const prs = listPrs(state, limit, typeof search === 'string' ? search : undefined);
+	const tests = await readTests(state);
+	const messageTests = Object.entries(tests).filter(([, t]) => isMessageTest(t));
+	const codeTests = Object.keys(tests).length - messageTests.length;
+	const prs = listPrs(state, { limit, days, search });
 	if (!prs.length) die('no merged PRs or commits found');
+	const times = prs.map((p) => Date.parse(p.mergedAt)).filter(Number.isFinite);
+	const capped = prs.length >= limit;
+	const spanDays =
+		!capped && days
+			? days
+			: Math.max(1, Math.round(((Math.max(...times) - Math.min(...times)) / 864e5) * 10) / 10);
 	console.log(
-		`Replaying ${prs.length} ${state.slug ? 'merged PRs' : 'commits'} against ${Object.keys(tests).length} Tests (${state.mode})`
+		`Replaying ${prs.length} ${state.slug ? 'merged PRs' : 'commits'}${days ? ` from the last ${days} days` : ''}${capped ? ` (capped at ${limit}: --prs raises it)` : ''} against ${Object.keys(tests).length} Tests (${state.mode})`
 	);
 
 	const start = git(state.worktree, 'rev-parse', 'HEAD').trim();
@@ -474,54 +656,57 @@ const replay = async () => {
 	const candidates = [];
 	let dropped = [];
 	for (const [i, pr] of prs.entries()) {
+		const { body, ...meta } = pr;
 		const label = pr.number ? `#${pr.number}` : pr.merge.slice(0, 8);
+		if (isBot(pr, extra)) {
+			results.push({
+				...meta,
+				type: 'bot',
+				agent: null,
+				status: 'bot',
+				note: 'bot PR: listed, not checked'
+			});
+			console.log(`${i + 1}/${prs.length} ${label} bot (${pr.author}): not checked`);
+			continue;
+		}
 		if (!ensureCommit(state, pr.merge)) {
 			results.push({
-				...pr,
-				agent: null,
+				...meta,
+				...classify(pr, body, extra),
 				status: 'skipped',
 				note: 'commit or parent not available locally (shallow clone?)'
 			});
 			console.log(`${i + 1}/${prs.length} ${label} skipped: commit not available`);
 			continue;
 		}
-		const co = run('git', ['-C', state.worktree, 'checkout', '-q', '-f', '--detach', pr.merge]);
-		if (co.status !== 0) {
-			results.push({
-				...pr,
-				agent: null,
-				status: 'skipped',
-				note: `checkout failed: ${co.stderr.trim()}`
-			});
-			continue;
-		}
-		dropped = await installTests(state, state.worktree);
+		const mergeMessage = git(state.repo, 'log', '-1', '--format=%B', pr.merge) ?? '';
+		const commitMessages =
+			git(state.repo, 'log', '-n200', '--format=%B', `${pr.merge}^1..${pr.merge}`) ?? mergeMessage;
+		const who = classify(pr, `${body}\n${commitMessages}`, extra);
 		const t0 = Date.now();
-		const r = cli(state, ['run', '--base', `${pr.merge}^1`], state.worktree);
+		let r = { status: 0, stdout: '', stderr: '' };
+		if (codeTests) {
+			const co = run('git', ['-C', state.worktree, 'checkout', '-q', '-f', '--detach', pr.merge]);
+			if (co.status !== 0) {
+				results.push({
+					...meta,
+					...who,
+					status: 'skipped',
+					note: `checkout failed: ${co.stderr.trim()}`
+				});
+				continue;
+			}
+			dropped = await installTests(state, state.worktree);
+			r = cli(state, ['run', '--base', `${pr.merge}^1`], state.worktree);
+		}
 		const secs = (Date.now() - t0) / 1000;
 		const output = (r.stdout ?? '') + (r.stderr ?? '');
 		const error =
 			r.status === 2 || r.error
 				? (output.match(/^Error:.*$/m)?.[0] ?? r.error?.message ?? `exit ${r.status}`)
 				: null;
-		const agent = whoWrote(state, pr);
 		let added = 0;
-		for (const f of parseFindings(r.stdout ?? '')) {
-			const assertion = tests[f.test]?.assert.find((a) => a.id === f.assertion);
-			if (!assertion) continue;
-			const res = regexes(assertion.grep);
-			let kind = 'unclassified';
-			let snippets = [];
-			if (res.length) {
-				const atMerge = countMatches(res, git(state.repo, 'show', `${pr.merge}:${f.path}`) ?? '');
-				const atParent = countMatches(
-					res,
-					git(state.repo, 'show', `${pr.merge}^1:${f.path}`) ?? ''
-				);
-				kind = atMerge > atParent ? 'new' : 'pre-existing';
-				if (kind === 'new') snippets = addedMatches(state, pr, f.path, res);
-			} else snippets = addedMatches(state, pr, f.path, []);
-			if (kind === 'pre-existing') continue;
+		const push = (f, test, assertion, kind, snippets) => {
 			added++;
 			candidates.push({
 				id: `${label}:${f.path}:${f.test}/${f.assertion}`,
@@ -531,7 +716,7 @@ const replay = async () => {
 				path: f.path,
 				test: f.test,
 				assertion: f.assertion,
-				rule: tests[f.test].description,
+				rule: test.description,
 				check: assertion.decide ?? assertion.reason ?? assertion.description,
 				error: f.error,
 				kind,
@@ -539,10 +724,32 @@ const replay = async () => {
 				verdict: null,
 				note: ''
 			});
+		};
+		const files = (r.stdout ?? '').trim() ? addedByFile(state, pr) : new Map();
+		for (const f of parseFindings(r.stdout ?? '')) {
+			const assertion = tests[f.test]?.assert.find((a) => a.id === f.assertion);
+			if (!assertion) continue;
+			const res = regexes(assertion.grep);
+			const text = git(state.repo, 'show', `${pr.merge}:${f.path}`) ?? '';
+			const m = addedMatches(text, files.get(f.path) ?? addedLines(state, pr, f.path), res);
+			if (res.length && !m.touched) continue;
+			push(f, tests[f.test], assertion, res.length ? 'new' : 'unclassified', m.snippets);
 		}
+		const message = [pr.number ? `${pr.title}\n\n${body}` : '', mergeMessage]
+			.filter(Boolean)
+			.join('\n\n');
+		for (const [id, test] of messageTests)
+			for (const hit of checkMessage(test, message) ?? [])
+				push(
+					{ path: MESSAGE_FILE, test: id, assertion: hit.assertion.id, error: hit.assertion.error },
+					test,
+					hit.assertion,
+					'message',
+					hit.snippets
+				);
 		results.push({
-			...pr,
-			agent,
+			...meta,
+			...who,
 			status: error ? 'error' : 'ok',
 			exit: r.status,
 			secs,
@@ -550,7 +757,7 @@ const replay = async () => {
 			candidates: added
 		});
 		console.log(
-			`${i + 1}/${prs.length} ${label} ${error ? `error: ${error}` : `${added} candidate(s)`} ${secs.toFixed(1)}s${agent ? ` [${agent}]` : ''}`
+			`${i + 1}/${prs.length} ${label} ${error ? `error: ${error}` : `${added} candidate(s)`} ${secs.toFixed(1)}s${who.agent ? ` [${who.agent}]` : ''}`
 		);
 	}
 	run('git', ['-C', state.worktree, 'checkout', '-q', '-f', '--detach', start]);
@@ -576,27 +783,53 @@ const replay = async () => {
 		repo: state.repo,
 		mode: state.mode,
 		replayedAt: new Date().toISOString(),
-		tests: Object.values(tests).map((t) => ({
-			id: t.id,
+		window: {
+			days,
+			limit,
+			search: search ?? null,
+			spanDays,
+			from: times.length ? new Date(Math.min(...times)).toISOString() : null,
+			to: times.length ? new Date(Math.max(...times)).toISOString() : null
+		},
+		extraAgents: [...extra],
+		tests: Object.entries(tests).map(([id, t]) => ({
+			id,
 			title: t.title,
-			description: t.description
+			description: t.description,
+			message: isMessageTest(t)
 		})),
 		notCheckedKeyless: dropped,
 		prs: results,
 		candidates
 	});
+	const types = ['agent', 'person', 'bot'].map(
+		(t) => `${results.filter((p) => p.type === t).length} ${t}`
+	);
 	const open = candidates.filter((c) => !c.verdict).length;
+	console.log(`\nPRs by author: ${types.join(', ')} (bot PRs are listed, not checked).`);
 	console.log(
-		`\n${candidates.length} candidate violation(s) added by the PRs, ${open} still to judge. Judge each in ${path.join(state.out, 'candidates.json')} (see SKILL.md, step 6).`
+		`${candidates.length} candidate violation(s) added by the PRs, ${open} still to judge. Judge each in ${path.join(state.out, 'candidates.json')} (see SKILL.md, step 6).`
 	);
 };
 
 // ---- report ----
 
+const RULE_STATUSES = ['enforced', 'checked', 'unchecked', 'process', 'vague'];
+
 const report = () => {
 	const state = loadState();
 	const file = path.join(state.out, 'candidates.json');
 	if (!fs.existsSync(file)) die('no candidates.json: run replay first');
+	const rulesFile = path.join(state.out, 'rules.json');
+	if (!fs.existsSync(rulesFile))
+		die('no rules.json: classify every rule first (see SKILL.md, step 2)');
+	const rules = readJson(rulesFile);
+	if (!Array.isArray(rules) || !rules.length) die('rules.json must be a non-empty list of rules');
+	const badRule = rules.find((r) => !RULE_STATUSES.includes(r.status));
+	if (badRule)
+		die(
+			`rules.json: ${badRule.source ?? '?'} has status "${badRule.status}"; use one of ${RULE_STATUSES.join(', ')}`
+		);
 	const data = readJson(file);
 	const unjudged = data.candidates.filter(
 		(c) => c.verdict !== 'violation' && c.verdict !== 'false-alarm'
@@ -609,13 +842,26 @@ const report = () => {
 				.join(', ')}`
 		);
 
+	const typeOf = (p) => p.type ?? (p.agent ? 'agent' : 'person');
 	const checked = data.prs.filter((p) => p.status === 'ok');
+	const bots = data.prs.filter((p) => typeOf(p) === 'bot');
 	const violations = data.candidates.filter((c) => c.verdict === 'violation');
 	const byPr = new Map();
 	for (const v of violations) byPr.set(v.merge, [...(byPr.get(v.merge) ?? []), v]);
 	const broke = checked.filter((p) => byPr.has(p.merge));
-	const agentPrs = checked.filter((p) => p.agent);
-	const agentBroke = broke.filter((p) => p.agent);
+	const group = (type) => {
+		const prs = checked.filter((p) => typeOf(p) === type);
+		const bad = prs.filter((p) => byPr.has(p.merge));
+		const count = bad.reduce((n, p) => n + byPr.get(p.merge).length, 0);
+		return {
+			prs,
+			bad,
+			count,
+			rate: prs.length ? Math.round((100 * bad.length) / prs.length) : null
+		};
+	};
+	const agents = group('agent');
+	const people = group('person');
 	const falseAlarms = data.candidates.filter((c) => c.verdict === 'false-alarm');
 	const alarmsByTest = falseAlarms.reduce(
 		(m, c) => m.set(c.test, (m.get(c.test) ?? 0) + 1),
@@ -627,19 +873,50 @@ const report = () => {
 			: `\`${p.merge.slice(0, 8)}\``;
 	const where = (v) => {
 		const s = v.snippets.find((x) => x.added) ?? v.snippets[0];
+		if (v.kind === 'message') return `PR message${s ? `, line ${s.line}` : ''}`;
 		return `\`${v.path}${s ? `:${s.line}` : ''}\``;
 	};
 	const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 	const who = (p) => p.author.replace(/^app\//, '');
 	const name = data.slug ?? path.basename(data.repo);
+	const ruleCount = (s) => rules.filter((r) => r.status === s).length;
+	const codeRules = rules.length - ruleCount('process');
+	const unenforced = ruleCount('checked') + ruleCount('unchecked') + ruleCount('vague');
+	const groupLine = (label, g) =>
+		g.prs.length
+			? `${label}: ${g.bad.length} of ${plural(g.prs.length, 'PR')} (${g.rate}%).`
+			: `${label}: no PRs.`;
+	const spanDays = data.window?.spanDays ?? 30;
+	const perMonth = Math.round((agents.prs.length / spanDays) * 30);
+	const monthly = agents.prs.length ? (perMonth * agents.count) / agents.prs.length : 0;
+	const monthlyText =
+		monthly > 0 && monthly < 1
+			? 'less than one violation'
+			: plural(Math.round(monthly), 'violation');
+	const botAuthors = bots.reduce((m, p) => m.set(who(p), (m.get(who(p)) ?? 0) + 1), new Map());
+	const agentNames = agents.prs.reduce(
+		(m, p) => m.set(p.agent, (m.get(p.agent) ?? 0) + 1),
+		new Map()
+	);
+	const counts = (m) => [...m].map(([k, n]) => `${k} (${n})`).join(', ');
+	const cell = (g) => [g.prs.length, g.bad.length, g.rate === null ? 'n/a' : `${g.rate}%`, g.count];
+	const w = data.window;
+	const windowText = w
+		? `${w.from?.slice(0, 10) ?? '?'} to ${w.to?.slice(0, 10) ?? '?'}${w.days ? `, the last ${w.days} days` : ''}${data.prs.length >= w.limit ? `, capped at ${w.limit} PRs` : ''}${w.search ? `, search \`${w.search}\`` : ''}`
+		: `the last ${data.prs.length} PRs`;
 
 	const lines = [
 		`# Rules audit: ${name}`,
 		'',
-		`**${broke.length} of ${checked.length} merged PRs broke at least one of the repository's own rules, with ${plural(violations.length, 'violation')} in total.**` +
-			(agentPrs.length
-				? ` ${agentBroke.length} of those ${broke.length} PRs were written by a coding agent (${agentPrs.length} of the ${checked.length} PRs were).`
-				: ''),
+		`**${unenforced} of ${plural(codeRules, 'code rule')} in the rules files ${unenforced === 1 ? 'is' : 'are'} enforced by nothing.** Checked here: ${ruleCount('checked')}. Checkable but not checked: ${ruleCount('unchecked')}. Too vague to check: ${ruleCount('vague')}. Already enforced by a linter, formatter, CI or type checker: ${ruleCount('enforced')}.${ruleCount('process') ? ` Process rules, left aside: ${ruleCount('process')}.` : ''}`,
+		'',
+		`**${broke.length} of ${checked.length} merged PRs broke at least one of the repository's own rules, with ${plural(violations.length, 'violation')} in total.** ${groupLine('Agents', agents)} ${groupLine('People', people)}${bots.length ? ` ${plural(bots.length, 'bot PR')} listed apart, not checked.` : ''}`,
+		...(agents.prs.length
+			? [
+					'',
+					`At your rate, ${plural(perMonth, 'agent PR')} a month means about ${monthlyText} merged a month.`
+				]
+			: []),
 		'',
 		'## Violations',
 		''
@@ -650,19 +927,48 @@ const report = () => {
 		for (const p of broke)
 			for (const v of byPr.get(p.merge))
 				lines.push(
-					`| ${prLink(p)} | ${p.agent ? `${who(p)} (agent)` : who(p)} | ${v.test} | ${where(v)} | ${(v.note || v.error).replace(/\|/g, '\\|')} |`
+					`| ${prLink(p)} | ${typeOf(p) === 'agent' ? `${who(p)} (agent: ${p.agent})` : who(p)} | ${v.test} | ${where(v)} | ${(v.note || v.error).replace(/\|/g, '\\|')} |`
 				);
 		lines.push('');
 	}
 	lines.push(
+		'## By author',
+		'',
+		'| Author | PRs | Broke a rule | Rate | Violations |',
+		'| --- | --- | --- | --- | --- |',
+		`| Agents | ${cell(agents).join(' | ')} |`,
+		`| People | ${cell(people).join(' | ')} |`,
+		`| Bots (not checked) | ${bots.length} | | | |`,
+		'',
+		...(agentNames.size ? [`Agents: ${counts(agentNames)}.`, ''] : []),
+		...(botAuthors.size ? [`Bots: ${counts(botAuthors)}.`, ''] : []),
 		'## Rules checked',
 		'',
-		...data.tests.map((t) => `- **${t.id}**: ${t.description}`),
-		'',
+		...data.tests.map((t) => `- **${t.id}**${t.message ? ' (PR message)' : ''}: ${t.description}`),
+		''
+	);
+	const open = rules.filter((r) => r.status === 'unchecked' || r.status === 'vague');
+	if (open.length)
+		lines.push(
+			'## Rules nothing enforces yet',
+			'',
+			...open.map((r) => `- \`${r.source}\` (${r.status}): ${r.text}`),
+			''
+		);
+	lines.push(
 		'## How this was checked',
 		'',
 		`- Each rule was compiled into an [agentests](https://github.com/feuersteiner/agentests) Test and proved on its own eval cases before the replay.`,
-		`- Each of the last ${data.prs.length} merged PRs was replayed: the merge commit was checked against its parent, and only violations the PR added count. Violations already in the touched files are left out.`,
+		`- Merged PRs from ${windowText}: ${data.prs.length} in total. Each merge commit was checked against its parent, and only violations on lines the PR added count. Violations already in the touched files are left out.`,
+		'- Authors: a PR is an agent PR when a coding agent opened it or its commits carry an agent co-author trailer or a "Generated with" line. Bot PRs (dependency, release, docs and sync bots) are listed but not checked.',
+		...(data.tests.some((t) => t.message)
+			? ["- PR message rules were checked against each PR's title, body and merge commit message."]
+			: []),
+		...(agents.prs.length
+			? [
+					`- The monthly figure: ${agents.count} violations in ${agents.prs.length} agent PRs, times ${perMonth} agent PRs per 30 days (${agents.prs.length} in ${spanDays} days).`
+				]
+			: []),
 		data.mode === 'keyless'
 			? '- Keyless mode: grep and glob picked the candidates without calling a model, and the coding agent running the audit judged each one by reading the added lines against the rule.'
 			: '- The Tests ran as written, with their model stages; each finding was then confirmed by reading the added lines.',
@@ -670,10 +976,10 @@ const report = () => {
 		...(data.notCheckedKeyless?.length
 			? [`- Not checked in keyless mode (no grep stage): ${data.notCheckedKeyless.join(', ')}.`]
 			: []),
-		...(data.prs.length - checked.length
+		...(checked.length + bots.length < data.prs.length
 			? [
-					`- ${data.prs.length - checked.length} PR(s) could not be checked: ${data.prs
-						.filter((p) => p.status !== 'ok')
+					`- ${data.prs.length - checked.length - bots.length} PR(s) could not be checked: ${data.prs
+						.filter((p) => p.status !== 'ok' && p.status !== 'bot')
 						.map((p) => `${prLink(p)} (${p.error ?? p.note})`)
 						.join('; ')}.`
 				]
@@ -687,7 +993,12 @@ const report = () => {
 	);
 	const reportFile = path.join(state.out, 'AUDIT.md');
 	fs.writeFileSync(reportFile, lines.join('\n'));
-	console.log(lines.slice(0, 3).join('\n'));
+	console.log(
+		lines
+			.slice(2, agents.prs.length ? 7 : 5)
+			.filter(Boolean)
+			.join('\n')
+	);
 	console.log(`\nReport: ${reportFile}`);
 };
 
@@ -702,7 +1013,7 @@ const cleanup = () => {
 const commands = { setup, evals, replay, report, cleanup };
 if (!commands[command]) {
 	console.log(
-		'Usage: node audit.mjs <setup|evals|replay|report|cleanup> [--out DIR] [--repo .] [--keys] [--prs 50]'
+		'Usage: node audit.mjs <setup|evals|replay|report|cleanup> [--out DIR] [--repo .] [--keys] [--days 30] [--prs 200] [--agents a,b]'
 	);
 	process.exit(command ? 2 : 0);
 }

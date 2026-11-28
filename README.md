@@ -20,7 +20,7 @@ Your coding agents follow your repo's own rules. Audit merged PRs, turn AGENTS.m
 
 | Skill | |
 | --- | --- |
-| [agentests-audit](plugins/agentests/skills/agentests-audit/SKILL.md) | Which of your last 50 merged PRs broke your own AGENTS.md, and who wrote them. |
+| [agentests-audit](plugins/agentests/skills/agentests-audit/SKILL.md) | How many of your AGENTS.md rules nothing enforces, and how often agents break them. |
 
 ### Bref UI · `/plugin install bref-ui@lastware`
 

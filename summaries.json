@@ -1,5 +1,5 @@
 {
-	"agentests-audit": "Which of your last 50 merged PRs broke your own AGENTS.md, and who wrote them.",
+	"agentests-audit": "How many of your AGENTS.md rules nothing enforces, and how often agents break them.",
 	"agentests-agent-scorecard": "Violations per author: your coding agents next to your people.",
 	"agentests-rules-health": "The rules in your AGENTS.md nobody can check, follow or find.",
 	"agentests-review-mining": "The corrections your reviewers keep repeating, turned into rules.",

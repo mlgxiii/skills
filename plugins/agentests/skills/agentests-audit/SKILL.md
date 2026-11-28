@@ -1,12 +1,12 @@
 ---
 name: agentests-audit
-description: Audit a repository against its own agent rules. Reads AGENTS.md, CLAUDE.md and similar files, compiles 5 to 7 checkable rules into agentests Tests, replays the last 50 merged PRs, and reports which PRs broke a rule and whether a coding agent wrote them. Read-only, no API key. Use when the user asks "does my agent follow AGENTS.md?", "audit my repo against our rules" or "which PRs broke our conventions?".
+description: Audit a repository against its own agent rules. Reads AGENTS.md, CLAUDE.md and similar files, counts the rules nothing enforces, compiles 5 to 7 into agentests Tests, replays the last 30 days of merged PRs and reports the violation rate for agents vs people. Read-only, no API key. Use when the user asks "does my agent follow AGENTS.md?", "audit my repo against our rules" or "which PRs broke our conventions?".
 ---
 
 # agentests audit
 
-You told your agents the rules. This shows how often they broke them: which merged PRs broke which
-rule, where, and who wrote them. The output is one report, `AUDIT.md`.
+You told your agents the rules. This shows how many of them nothing enforces, and how often agents and
+people broke them last month: which merged PRs, which rule, where. The output is one report, `AUDIT.md`.
 
 **Never change the user's repository.** Everything happens in a detached git worktree and an output
 folder outside it. Never comment on PRs or issues, never push. What gets shared is the user's call.
@@ -19,36 +19,32 @@ find. `--keys` on `setup` runs the model stages too, with the keys from the user
 
 ## 1. Set up
 
-```sh
-SCRIPT setup --repo <repository root>
-```
+`SCRIPT setup --repo <repository root>` installs agentests into the output folder, creates the
+worktree and prints both paths. Pass the printed `out` folder as `--out` from here on.
 
-It installs agentests into the output folder, creates the worktree and prints both paths. Pass the
-printed `out` folder as `--out` from here on.
-
-## 2. Pick the rules
+## 2. Classify every rule, then pick 5 to 7
 
 Read every rules file: `AGENTS.md` and `CLAUDE.md` at any depth, `.cursor/rules/`,
-`.github/copilot-instructions.md`, `.windsurfrules`, `GEMINI.md`. Pick **5 to 7** rules that:
+`.github/copilot-instructions.md`, `.windsurfrules`, `GEMINI.md`. Write every rule in them to
+`<out>/rules.json`:
 
-- show in the code a PR adds (not process rules like "run the tests first");
-- two reviewers would agree on;
-- no linter, formatter or type checker already enforces (check their configs);
-- are likely to be broken: conventions that differ from the language's habits, such as a project
-  logger, no naive `datetime.now()`, no sleeps in tests, typed test parameters.
+```json
+[{ "source": "AGENTS.md:42", "text": "Log with get_logger(), never print().", "status": "checked" }]
+```
 
-List the picks for the user, each with its file and line, and why you left the others out. Carry on
-without waiting: the audit changes nothing.
+`status` is `enforced` (a linter, formatter, CI job or type checker already does it: check their
+configs), `checked` (one of your picks), `unchecked` (checkable, not picked), `process` ("run the tests
+first") or `vague` (two reviewers wouldn't agree). The report opens with the rules nothing enforces.
+
+Pick **5 to 7** `checked` rules that show in what a PR adds, two reviewers would agree on, and are
+likely to be broken: conventions that differ from the language's habits, such as a project logger, no
+naive `datetime.now()`, typed test parameters, no AI attribution in commits. List the picks for the
+user with file and line. Carry on without waiting: the audit changes nothing.
 
 ## 3. Write a Test per rule
 
-In the worktree, for each rule:
-
-```sh
-node <out>/tools/node_modules/agentests/dist/cli/index.js compile <test-id>
-```
-
-Follow the instructions it prints, plus these:
+In the worktree, run `node <out>/tools/node_modules/agentests/dist/cli/index.js compile <test-id>`
+for each rule. Follow the instructions it prints, plus these:
 
 - Quote the rule's source (file and line) and its exceptions in `TEST.md`.
 - **Every assertion has a `grep`** that matches every possible violation. Broad is fine: grep picks
@@ -56,47 +52,55 @@ Follow the instructions it prints, plus these:
 - Scope `select.glob` to the files the rule covers.
 - At least one `fail` eval, one near-miss `pass` eval and one `skip` eval.
 
-## 4. Prove the Tests
+**Message rules** are about the PR, not the code. Give them `select.glob: .agents/audit/pr-message.md`:
+the replay runs their grep on each PR's title, body and merge commit message, and an eval puts its
+message in that file. Until agentests checks PR messages itself, `scripts/audit.mjs` does it.
 
-```sh
-SCRIPT evals --out <out>
+```yaml
+select: { glob: .agents/audit/pr-message.md }
+assert:
+  - { id: no-ai-trailer, description: No AI attribution line., error: Remove the AI attribution.,
+      grep: '^Co-[Aa]uthored-[Bb]y:.*(Claude|Codex|Cursor)|[Gg]enerated with \[?Claude' }
 ```
 
-A Test holds when grep catches every `fail` eval and skips every `skip` eval. Near misses grep flags
+## 4. Prove the Tests
+
+`SCRIPT evals --out <out>`. A Test holds when grep catches every `fail` eval and skips every `skip` eval. Near misses grep flags
 are fine: you judge them in step 6. Fix and rerun until every Test holds.
 
 ## 5. Replay the merged PRs
 
 ```sh
-SCRIPT replay --out <out> [--prs 50]
+SCRIPT replay --out <out> [--days 30] [--prs 200] [--agents my-agent,other-agent]
 ```
 
-Each merge commit is checked against its parent. Only what the PR **added** counts: violations
-already in the touched files are left out. Each PR is marked when a coding agent wrote it (Devin,
-Copilot, Claude Code trailers and the like). A few seconds per PR.
+By default: PRs merged in the last 30 days, at most 200. `--search` takes a GitHub search instead.
+Each merge commit is checked against its parent. A match counts when it covers a line the PR added,
+so swapping one violation for another counts too. Matches on old lines only are left out.
+
+Each PR's author is an **agent** (a coding agent's login such as Devin, Copilot, Cursor or
+sentry-junior, or a person's PR with a Claude Code, Codex or Cursor trailer or "Generated with" line),
+a **bot** (Renovate, Dependabot, release, docs and sync bots: listed, not checked) or a **person**. A
+repo's own coding agent, a bot that opens PRs for people, goes in `--agents`.
 
 ## 6. Judge every candidate
 
-In `<out>/candidates.json`, each candidate has the rule, the check and the added lines that matched.
-Set for each:
+Each candidate in `<out>/candidates.json` has the rule, the check and the added lines that matched. Set:
 
 - `verdict`: `"violation"` only when an added line breaks the rule as written, exceptions included.
   Otherwise `"false-alarm"`. If the snippet isn't enough: `git -C <worktree> show <merge>:<path>`.
-- `note`: one plain sentence, such as "Untyped `flow_run` parameter in `test_retries`", or why
-  it's allowed.
+- `note`: one plain sentence, such as "Untyped `flow_run` parameter in `test_retries`".
 
-Be strict. Every violation has to hold up when the user checks it. A rule that gives mostly false
-alarms needs a narrower check: say so, that's a finding too.
+Be strict. Every violation has to hold up when the user checks it. When one rule gives **more than 5
+false alarms**, narrow its grep: add those false alarms as near-miss `pass` evals, run steps 4 and 5
+again (verdicts already given are kept) and judge what's new. Then report.
 
 ## 7. Report
 
-```sh
-SCRIPT report --out <out>
-```
-
-Show the headline (how many PRs broke a rule, how many of those an agent wrote), the violations
-table and the path to `AUDIT.md`. Say that you judged the candidates and each violation should be
-confirmed before the report is shared.
+`SCRIPT report --out <out>`. Show its first lines: the rules nothing enforces, the PRs that broke a rule with the rate for agents
+and for people, and "At your rate, N agent PRs a month means about K violations merged a month". Then
+the violations table and the path to `AUDIT.md`. Say that you judged the candidates and each violation
+should be confirmed before the report is shared.
 
 ## 8. Offer next steps
 
@@ -106,7 +110,10 @@ confirmed before the report is shared.
 
 ## Tested
 
-- PrefectHQ/prefect, last 50 merged PRs to 25 Nov 2026, 7 rules from its `AGENTS.md` files, keyless:
-  21 candidates (the same 21 as the benchmark's hand check), 7 violations in 4 PRs, all by Devin.
-- The fixture repo in `tests/agentests-audit/fixture-replay`: 2 of 4 commits broke the rule, the
-  out-of-scope print is not a candidate, one violation credited to Devin.
+- 20 public repos (Prefect, Sentry, tldraw, n8n, OpenHands and others), 50 merged PRs each, keyless.
+  Most false alarms came from bot PRs and from comparing match counts; this version fixes both.
+- tldraw, last 30 days: 200 PRs (52 agent, 114 person, 34 bot). Its no-AI-attribution rule as a
+  message rule flagged all 52 agent PRs; 12 code candidates.
+- `tests/agentests-audit/`: `fixture-replay` (2 of 4 PRs broke the rule, agents 1 of 2) and
+  `authors-swap-message` (a release bot is a bot, sentry-junior and a Claude trailer are agents, a
+  swapped `print()` and a trailer in a commit message are both caught).
