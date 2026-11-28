@@ -1,22 +1,26 @@
 {
 	"name": "lastware",
-	"owner": { "name": "Lastware" },
-	"metadata": { "description": "Agent skills built on the Lastware open-source packages. Every skill checks its own work." },
+	"owner": {
+		"name": "Lastware"
+	},
+	"metadata": {
+		"description": "Agent skills built on Lastware's open-source packages. Every skill checks its own work."
+	},
 	"plugins": [
 		{
 			"name": "agentests",
 			"source": "./plugins/agentests",
-			"description": "Hold coding agents to your repo's own rules: audit merged PRs, turn AGENTS.md into checks, keep them trustworthy."
+			"description": "Your coding agents follow your repo's own rules. Audit merged PRs, turn AGENTS.md into checks, keep them honest."
 		},
 		{
 			"name": "bref-ui",
 			"source": "./plugins/bref-ui",
-			"description": "Build Svelte 5 interfaces with Bref UI, on brand and readable."
+			"description": "Svelte 5 interfaces with Bref UI, on brand and readable."
 		},
 		{
 			"name": "lastware-work",
 			"source": "./plugins/lastware-work",
-			"description": "Business work an agent can be trusted with: every claim sourced, every message checked before it goes out."
+			"description": "Business work you can trust an agent with: every claim sourced, every message checked before it goes out."
 		}
 	]
 }

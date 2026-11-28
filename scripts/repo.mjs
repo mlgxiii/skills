@@ -29,27 +29,18 @@ if (process.argv[2] === 'projects') {
 }
 
 // ---- README skill tables, generated from the skill folders ----
-// The text between the markers is rebuilt from each SKILL.md (the first sentence of its description) and
-// tests/<skill>/. `readme` writes it; `check` fails when the README is out of date.
+// The text between the markers is rebuilt from the skill folders and summaries.json.
+// `readme` writes it; `check` fails when the README is out of date.
 const START = '<!-- skills:start -->';
 const END = '<!-- skills:end -->';
 const PLUGIN_TITLES = { agentests: 'agentests', 'bref-ui': 'Bref UI', 'lastware-work': 'Lastware work' };
-const summary = (dir) => {
-	if (!existsSync(join(root, dir, 'SKILL.md'))) return '';
-	const front = read(`${dir}/SKILL.md`).match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
-	const description = front.match(/^description:\s*(.+)$/m)?.[1].trim() ?? '';
-	// The first sentence: what it does. The rest of a description is when to use it.
-	return (description.match(/^.+?[.!?](?=\s|$)/)?.[0] ?? description).replace(/\|/g, '\\|');
-};
-const checkedBy = (name) => (isDir(`tests/${name}`) ? dirs(`tests/${name}`).join(', ') : '');
-const table = (list) => [
-	'| Skill | What it does | Checked by |',
-	'| --- | --- | --- |',
-	...list.map((s) => `| [${s.name}](${s.dir}/SKILL.md) | ${summary(s.dir)} | ${checkedBy(s.name) || '—'} |`)
-];
+// One line per skill for the README, written for people: summaries.json. Descriptions are for agents.
+const summaries = JSON.parse(read('summaries.json'));
+const summary = (name) => (summaries[name] ?? '').replace(/\|/g, '\\|');
+const table = (list) => ['| Skill | |', '| --- | --- |', ...list.map((s) => `| [${s.name}](${s.dir}/SKILL.md) | ${summary(s.name)} |`)];
 const skillTables = () => {
 	const out = [];
-	for (const pkg of dirs('plugins')) {
+	for (const pkg of dirs('plugins').sort((a, b) => (a === 'agentests' ? -1 : b === 'agentests' ? 1 : a.localeCompare(b)))) {
 		const plugin = JSON.parse(read(`plugins/${pkg}/.claude-plugin/plugin.json`));
 		const list = shipped.filter((s) => s.pkg === pkg);
 		out.push(`### ${PLUGIN_TITLES[pkg] ?? pkg} · \`/plugin install ${pkg}@lastware\``, '', plugin.description, '');
@@ -64,7 +55,7 @@ const skillTables = () => {
 			if (ungrouped.length) out.push('**Other**', '', ...table(ungrouped), '');
 		} else out.push(...table(list), '');
 	}
-	if (drafted.length) out.push('### Drafts · not installable yet', '', 'Written, with checks, but not yet run on real work. They move into a plugin once they have been.', '', ...table(drafted), '');
+	if (drafted.length) out.push('### Drafts · not installable yet', '', 'Written and checked, not yet run on real work.', '', ...table(drafted), '');
 	return out.join('\n').trimEnd();
 };
 const withTables = (text) => {
@@ -106,6 +97,7 @@ for (const s of skills) {
 	const description = front.match(/^description:\s*(.+)$/m)?.[1].trim();
 	if (name !== s.name) errors.push(`${where}: frontmatter name is "${name}", but the folder is "${s.name}"`);
 	if (!description) errors.push(`${where}: frontmatter needs a description`);
+	if (!summaries[s.name]) errors.push(`summaries.json: add a one-line summary for ${s.name}`);
 	if (!s.draft && !readme.includes(`(${where})`)) errors.push(`README.md: add ${s.name} to the skills table, linking (${where})`);
 	if (!projects.includes(`${s.dir}/example`) && !isDir(`tests/${s.name}`))
 		warnings.push(`${s.name}: nothing in this repo checks it yet (add ${s.dir}/example/ or tests/${s.name}/)`);

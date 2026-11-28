@@ -22,6 +22,9 @@ tests/<name>/<case>/
 - Body: a one-line purpose, then **numbered steps** the agent follows. Plain words, short sentences,
   no hype, no "simply", no emoji. Commands in code blocks. Say what each step produces.
 - Say what the skill never does (see Safety) near the top.
+- Add one line to `summaries.json` at the repo root for the README: what it does for the user, in
+  under 15 words, plain and direct, no em dashes. The frontmatter description is for agents; this
+  line is for people.
 - When agentests 1.0.1 lacks a feature the skill needs, implement it in the skill's script and say
   so in one line: "Until agentests does X itself, `scripts/y.mjs` does it."
 

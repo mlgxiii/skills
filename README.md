@@ -1,42 +1,10 @@
 # Skills
 
-Agent skills built on [Lastware](https://github.com/feuersteiner)'s open-source packages. Every skill
-checks its own work.
+Agent skills my co-founder Saf and I build on our open-source packages.
 
-Models are brilliant most of the time and confidently wrong the rest. Tell one "keep text readable"
-or "type every test parameter" and it agrees, then doesn't. Run a check and hand it the failures, and
-it fixes them. Every skill here works that way, and the checks behind each one run in CI.
+Models are Einstein 90% of the time and Mr Bean the other 10%. Telling them the rules doesn't hold. Checking does, so every skill here checks its own work.
 
-## Install
-
-In Claude Code, add the marketplace once, then install the plugin for the package you use:
-
-```sh
-/plugin marketplace add mlgxiii/skills
-/plugin install agentests@lastware
-/plugin install bref-ui@lastware
-/plugin install lastware-work@lastware
-```
-
-Any other agent that reads `SKILL.md` files (Codex, Cursor and others): a skill is a folder. Copy
-the one you want to where your agent looks for skills:
-
-```sh
-git clone --depth 1 https://github.com/mlgxiii/skills.git /tmp/skills
-cp -R /tmp/skills/plugins/agentests/skills/agentests-audit .claude/skills/
-```
-
-Every skill works on its own: install one, and it does its job on any repository. When another skill
-has left something useful behind (an audit, a log of false alarms), it uses it.
-
-## Start here
-
-- **You use coding agents and have an AGENTS.md or CLAUDE.md:** ask *"Audit this repo against our
-  agent rules"* (agentests-audit). It replays your last 50 merged PRs and shows which ones broke your
-  own rules, and whether an agent wrote them. Read-only, no API key.
-- **You build with Bref UI:** ask *"Make this app match our brand: https://our-site.example"*
-  (bref-brand-theme).
-- **You do outreach:** ask *"Reach out to founders who posted about hiring this week"* (outreach).
+Start with the audit: ask your agent to *"audit this repo against our agent rules"*. It replays your last 50 merged PRs, shows which ones broke your own AGENTS.md and who wrote them. No API key, nothing changes in your repo.
 
 ## Skills
 
@@ -44,90 +12,103 @@ has left something useful behind (an audit, a log of false alarms), it uses it.
 
 ### agentests · `/plugin install agentests@lastware`
 
-Hold coding agents to your repo's own rules with agentests.
+Your coding agents follow your repo's own rules. Audit merged PRs, turn AGENTS.md into checks, keep them honest.
 
-**Discover: see what it would catch, before installing anything**
+**Try it on your repo**
 
-| Skill | What it does | Checked by |
-| --- | --- | --- |
-| [agentests-audit](plugins/agentests/skills/agentests-audit/SKILL.md) | Audit a repository against its own agent rules. | fixture-replay |
-| [agentests-agent-scorecard](plugins/agentests/skills/agentests-agent-scorecard/SKILL.md) | Score each author of recently merged PRs, coding agents and people, against the repository's own rules - PRs merged, PRs with violations, violations per 10 PRs, the rules each breaks most - plus an agents vs humans summary. | from-audit, no-audit, own-replay |
+| Skill | |
+| --- | --- |
+| [agentests-audit](plugins/agentests/skills/agentests-audit/SKILL.md) | Which of your last 50 merged PRs broke your own AGENTS.md, and who wrote them. |
+| [agentests-agent-scorecard](plugins/agentests/skills/agentests-agent-scorecard/SKILL.md) | Violations per author: your coding agents next to your people. |
 
-**Set up: rules become checks**
+**Set up**
 
-| Skill | What it does | Checked by |
-| --- | --- | --- |
-| [agentests-add-rule](plugins/agentests/skills/agentests-add-rule/SKILL.md) |  | — |
+| Skill | |
+| --- | --- |
+| [agentests-add-rule](plugins/agentests/skills/agentests-add-rule/SKILL.md) | Your agent broke a rule again. Now it's a check. |
 
-**Every day: the moments you come back**
+**Every day**
 
-| Skill | What it does | Checked by |
-| --- | --- | --- |
-| [agentests-blocked](plugins/agentests/skills/agentests-blocked/SKILL.md) |  | blocks-and-records |
+| Skill | |
+| --- | --- |
+| [agentests-blocked](plugins/agentests/skills/agentests-blocked/SKILL.md) | Your commit was blocked: why, the fix, or a false alarm logged. |
+| [agentests-pre-flight](plugins/agentests/skills/agentests-pre-flight/SKILL.md) | The rules for the files your agent is about to touch, before it starts. |
+| [agentests-pr-review](plugins/agentests/skills/agentests-pr-review/SKILL.md) | A review comment with the rules a PR broke, on the lines it added. |
 
-**Beyond code: company rules for any agent**
+**Keep the checks honest**
 
-| Skill | What it does | Checked by |
-| --- | --- | --- |
-| [agentests-policy](plugins/agentests/skills/agentests-policy/SKILL.md) |  | — |
+| Skill | |
+| --- | --- |
+| [agentests-tune](plugins/agentests/skills/agentests-tune/SKILL.md) | A check with too many false alarms gets narrower, and still catches the real ones. |
+
+**Models and cost**
+
+| Skill | |
+| --- | --- |
+| [agentests-model-swap](plugins/agentests/skills/agentests-model-swap/SKILL.md) | Change model, see exactly which verdicts change. |
+| [agentests-bench](plugins/agentests/skills/agentests-bench/SKILL.md) | Your checks across models: accuracy, consistency, speed. |
+
+**Beyond code**
+
+| Skill | |
+| --- | --- |
+| [agentests-policy](plugins/agentests/skills/agentests-policy/SKILL.md) | A business policy becomes checks an agent's action has to pass first. |
 
 ### Bref UI · `/plugin install bref-ui@lastware`
 
-Build Svelte 5 interfaces with Bref UI, on brand and readable.
+Svelte 5 interfaces with Bref UI, on brand and readable.
 
-| Skill | What it does | Checked by |
-| --- | --- | --- |
-| [bref-brand-theme](plugins/bref-ui/skills/bref-brand-theme/SKILL.md) | Make a Bref UI (Svelte 5) app look like a brand by turning its colors and fonts, taken from a website, logo, screenshot, brand guide or hex codes, into a Bref Theme palette and font setup. | contrast-meets-aa, dark-mode-is-checked, extract-reads-dark-mode, fix-reaches-aa, palette-is-valid |
+| Skill | |
+| --- | --- |
+| [bref-brand-theme](plugins/bref-ui/skills/bref-brand-theme/SKILL.md) | Your brand in Bref UI, every text readable in light and dark. |
 
 ### Lastware work · `/plugin install lastware-work@lastware`
 
-Business work with every claim sourced and every message checked.
+Business work you can trust an agent with: every claim sourced, every message checked before it goes out.
 
-| Skill | What it does | Checked by |
-| --- | --- | --- |
-| [outreach](plugins/lastware-work/skills/outreach/SKILL.md) | Find people on LinkedIn, Reddit or another social network by what they recently posted or did, write each one a connection message in the user's own voice and company messaging, check every message with agentests, and send the ones that pass. | gate-refuses-unchecked, gate-sends-only-clean, outreach-evals-match |
+| Skill | |
+| --- | --- |
+| [outreach](plugins/lastware-work/skills/outreach/SKILL.md) | Messages in your voice, sent only when they pass your checks. |
 
 ### Drafts · not installable yet
 
-Written, with checks, but not yet run on real work. They move into a plugin once they have been.
+Written and checked, not yet run on real work.
 
-| Skill | What it does | Checked by |
-| --- | --- | --- |
-| [agent-test-writer](drafts/agentests/agent-test-writer/SKILL.md) | Turn a project rule your coding agent keeps breaking (from CLAUDE.md, AGENTS.md, a review comment, or a correction) into an agent test, a TEST.md plus test.yaml under .agents/tests/, prove it fails on a violation and passes on compliant code, then check the repository against it. | compliant-files-pass, evals-catch-bad-globs, run-reports-file-and-line |
-| [build-bref-interface](drafts/bref-ui/build-bref-interface/SKILL.md) | Build or extend a Svelte 5 / SvelteKit interface (dashboard, admin panel, settings page, internal tool) with the Bref UI component library, using only the components and props it actually ships, and verify the result with svelte-check, a production build and a screenshot. | — |
-| [howlegacy](drafts/lastware-work/howlegacy/SKILL.md) | Score how "legacy" a company is (0–100) from its public website, using six signals of software built for another era, each backed by a quote from the site. | quotes-are-real, same-input-same-answer, score-is-arithmetic |
-| [tenderreply](drafts/lastware-work/tenderreply/SKILL.md) | Answer a tender, RFP or bid questionnaire from a company's own documents, with every line sourced. | gaps-not-claims, no-invented-numbers, quotes-are-real |
-| [whatchanged](drafts/lastware-work/whatchanged/SKILL.md) | Compare two versions of a contract, terms of service, privacy policy or regulation and explain every change that matters, side by side, with the exact words before and after. | no-invented-change, no-silent-change, quotes-are-real, watchlist-valid |
-| [whatdidwedecide](drafts/lastware-work/whatdidwedecide/SKILL.md) | Turn a meeting transcript, Slack thread or WhatsApp group into decisions, owners, next steps and open questions, each linked to the exact words it came from. | quotes-are-real |
+| Skill | |
+| --- | --- |
+| [build-bref-interface](drafts/bref-ui/build-bref-interface/SKILL.md) | Dashboards and internal tools from real Bref UI components. |
+| [howlegacy](drafts/lastware-work/howlegacy/SKILL.md) | How legacy a company is, scored from its own website. |
+| [tenderreply](drafts/lastware-work/tenderreply/SKILL.md) | Tender answers from your own documents, every line sourced. |
+| [whatchanged](drafts/lastware-work/whatchanged/SKILL.md) | Two versions of a contract in, the changes that matter out. |
+| [whatdidwedecide](drafts/lastware-work/whatdidwedecide/SKILL.md) | Decisions, owners and open questions from a messy thread, quoted. |
 
 <!-- skills:end -->
 
-## The packages
+## Install
 
-| Package | What it is |
-| --- | --- |
-| [agentests](https://github.com/feuersteiner/agentests) | Plain-language rules compiled into checks, proved on your own evals, run on every commit. |
-| [Bref UI](https://github.com/feuersteiner/bref-ui) | A Svelte 5 component library. |
+Claude Code:
 
-## Repository layout
-
-```text
-.claude-plugin/marketplace.json   the marketplace: one plugin per package
-plugins/<plugin>/                 shipped skills, installable
-  .claude-plugin/plugin.json
-  skills/<skill>/SKILL.md
-drafts/<plugin>/<skill>/          written and checked, not yet run on real work
-tests/<skill>/<case>/TEST.md      the checks behind each skill (npm test)
-scripts/                          repo checks, the test runner, README tables
+```sh
+/plugin marketplace add mlgxiii/skills
+/plugin install agentests@lastware
 ```
+
+Same for `bref-ui@lastware` and `lastware-work@lastware`.
+
+Codex, Cursor or any agent that reads `SKILL.md`: copy the skill folder.
+
+```sh
+git clone --depth 1 https://github.com/mlgxiii/skills.git /tmp/skills
+cp -R /tmp/skills/plugins/agentests/skills/agentests-audit .claude/skills/
+```
+
+Each skill works on its own, on any repo.
 
 ## Contributing
 
-- agentests skills follow [plugins/agentests/CONVENTIONS.md](plugins/agentests/CONVENTIONS.md).
-- `npm test` runs every skill's checks; none needs an API key.
-- `npm run check` fails when a skill is missing a piece, a plugin isn't in the marketplace, or the
-  tables above are out of date. `npm run readme` rebuilds them from the skill folders.
-- A skill moves from `drafts/` into a plugin once it has been run on real work, with the result
-  noted at the end of its `SKILL.md`.
+- agentests skills follow [CONVENTIONS.md](plugins/agentests/CONVENTIONS.md).
+- `npm test` runs every skill's checks, no API key needed.
+- A new skill gets one line in `summaries.json`. `npm run readme` rebuilds the tables, and `npm run check` fails when they're out of date.
+- A draft ships once it has run on real work.
 
-MIT.
+Built on [agentests](https://github.com/feuersteiner/agentests) and [Bref UI](https://github.com/feuersteiner/bref-ui). MIT.

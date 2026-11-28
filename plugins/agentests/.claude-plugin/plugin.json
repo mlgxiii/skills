@@ -1,6 +1,6 @@
 {
 	"name": "agentests",
-	"description": "Hold coding agents to your repo's own rules: audit merged PRs, turn AGENTS.md into checks, keep them trustworthy.",
+	"description": "Your coding agents follow your repo's own rules. Audit merged PRs, turn AGENTS.md into checks, keep them honest.",
 	"version": "0.1.0",
 	"author": {
 		"name": "Lastware"
