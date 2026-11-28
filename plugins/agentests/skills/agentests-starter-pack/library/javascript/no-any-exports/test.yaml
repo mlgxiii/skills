@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "no-any-exports",
+  "title": "Exported TypeScript API is not typed any",
+  "description": "Exported declarations in TypeScript files do not use any in their signature.",
+  "select": {
+    "glob": "**/!(*.test|*.spec|*.d).{ts,tsx}"
+  },
+  "assert": [
+    {
+      "id": "any-in-export",
+      "description": "any used on an export line.",
+      "error": "Replace any in the exported signature with unknown, a generic or a real type.",
+      "grep": "(?:^|\\n)[ \\t]*export\\b[^\\n]*?(?::\\s*any\\b|\\bany\\[\\]|<any\\b|,\\s*any\\s*>|=\\s*any\\s*;|\\bas\\s+any\\b|\\bArray<any>)"
+    }
+  ]
+}

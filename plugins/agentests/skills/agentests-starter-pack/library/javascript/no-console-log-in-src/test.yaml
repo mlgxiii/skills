@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "no-console-log-in-src",
+  "title": "No console.log in source code",
+  "description": "Code under src/ does not call console.log or console.debug; tests and comments are exempt.",
+  "select": {
+    "glob": "src/**/!(*.test|*.spec).{js,jsx,ts,tsx,mjs,cjs}"
+  },
+  "assert": [
+    {
+      "id": "console-log",
+      "description": "A console.log or console.debug call outside a // comment.",
+      "error": "Remove the debug output or use the project's logger.",
+      "grep": "(?<!\\/\\/[^\\n]*)\\bconsole\\.(?:log|debug)\\("
+    }
+  ]
+}

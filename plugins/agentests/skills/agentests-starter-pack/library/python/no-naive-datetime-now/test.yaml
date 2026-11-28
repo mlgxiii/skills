@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "id": "no-naive-datetime-now",
+  "title": "No naive datetime.now()",
+  "description": "Python code never calls datetime.now() without a time zone, nor datetime.utcnow().",
+  "select": {
+    "glob": "**/*.py"
+  },
+  "assert": [
+    {
+      "id": "naive-now",
+      "description": "datetime.now() with empty parentheses, or datetime.utcnow(), outside a # comment.",
+      "error": "Pass a time zone: datetime.now(timezone.utc).",
+      "grep": "(?:^|\\n)[^#\\n]*\\bdatetime\\.(?:now\\(\\s*\\)|utcnow\\()"
+    }
+  ]
+}

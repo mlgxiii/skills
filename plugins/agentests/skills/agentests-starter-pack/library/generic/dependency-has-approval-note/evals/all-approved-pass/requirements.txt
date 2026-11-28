@@ -1,0 +1,5 @@
+# runtime
+-r base.txt
+requests==2.32.3  # approved: #81
+httpx>=0.27  # approved: @marie, 2026-11-02
+

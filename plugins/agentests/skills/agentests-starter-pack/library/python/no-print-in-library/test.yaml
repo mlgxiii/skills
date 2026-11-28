@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "no-print-in-library",
+  "title": "No print() in library code",
+  "description": "Library code does not call print(); it logs. Tests, scripts, examples and __main__ are exempt.",
+  "select": {
+    "glob": [
+      "*.py",
+      "!(tests|test|scripts|examples|docs|benchmarks)/**/!(test_*|*_test|conftest|__main__).py"
+    ]
+  },
+  "assert": [
+    {
+      "id": "print-call",
+      "description": "A print( call at the start of a line of code.",
+      "error": "Use logging (logger.info / logger.debug) instead of print in library code.",
+      "grep": "(?:^|\\n)[ \\t]*print\\("
+    }
+  ]
+}
