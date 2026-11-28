@@ -29,5 +29,6 @@ process.exit(ok ? 0 : 1);
 ' "$out/candidates.json"
 node "$S" report --out "$out" >/dev/null
 sed -n '3,7p' "$out/AUDIT.md"
+grep "^Agent PRs by reason" "$out/AUDIT.md"
 node "$S" cleanup --out "$out" >/dev/null
 rm -rf "$t"

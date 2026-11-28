@@ -78,10 +78,11 @@ By default: PRs merged in the last 30 days, at most 200. `--search` takes a GitH
 Each merge commit is checked against its parent. A match counts when it covers a line the PR added,
 so swapping one violation for another counts too. Matches on old lines only are left out.
 
-Each PR's author is an **agent** (a coding agent's login such as Devin, Copilot, Cursor or
-sentry-junior, or a person's PR with a Claude Code, Codex or Cursor trailer or "Generated with" line),
-a **bot** (Renovate, Dependabot, release, docs and sync bots: listed, not checked) or a **person**. A
-repo's own coding agent, a bot that opens PRs for people, goes in `--agents`.
+Each PR's author is an **agent**, a **bot** (Renovate, Dependabot, release and sync bots: not checked)
+or a **person**. An agent PR records why: `login` (Devin, Copilot), `trailer` (an agent co-author or
+"Generated with" line in its commit messages), `body marker` (Cursor's PR marker, "Codex assisted", a
+Devin session link; naming a tool isn't one) or `commit co-author` (an agent on one of the PR's own
+commits, read with `gh api`). A repo's own agent goes in `--agents`. `classify --input f.json` tests it.
 
 ## 6. Judge every candidate
 
@@ -97,10 +98,10 @@ again (verdicts already given are kept) and judge what's new. Then report.
 
 ## 7. Report
 
-`SCRIPT report --out <out>`. Show its first lines: the rules nothing enforces, the PRs that broke a rule with the rate for agents
-and for people, and "At your rate, N agent PRs a month means about K violations merged a month". Then
-the violations table and the path to `AUDIT.md`. Say that you judged the candidates and each violation
-should be confirmed before the report is shared.
+`SCRIPT report --out <out>`. Show its first lines: the rules nothing enforces, the PRs that broke a rule
+with the rate for agents and for people, and "At your rate, N agent PRs a month means about K violations
+merged a month". Then the violations table, the agent PRs by reason and the path to `AUDIT.md`. Say
+that you judged the candidates and each violation should be confirmed before the report is shared.
 
 ## 8. Offer next steps
 
@@ -111,9 +112,8 @@ should be confirmed before the report is shared.
 ## Tested
 
 - 20 public repos (Prefect, Sentry, tldraw, n8n, OpenHands and others), 50 merged PRs each, keyless.
-  Most false alarms came from bot PRs and from comparing match counts; this version fixes both.
+  Bot PRs, match counts and agent PRs counted as people's (langfuse, prefect, mastra) are fixed.
 - tldraw, last 30 days: 200 PRs (52 agent, 114 person, 34 bot). Its no-AI-attribution rule as a
   message rule flagged all 52 agent PRs; 12 code candidates.
-- `tests/agentests-audit/`: `fixture-replay` (2 of 4 PRs broke the rule, agents 1 of 2) and
-  `authors-swap-message` (a release bot is a bot, sentry-junior and a Claude trailer are agents, a
-  swapped `print()` and a trailer in a commit message are both caught).
+- `tests/agentests-audit/`: `fixture-replay`, `authors-swap-message` (bots, agents, a swapped `print()`)
+  and `agent-markers` (body markers and agent co-authors count; "cursor position" and Renovate don't).
