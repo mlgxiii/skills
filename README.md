@@ -6,6 +6,8 @@ Models are Einstein 90% of the time and Mr Bean the other 10%. Telling them the 
 
 Start with the audit: ask your agent to *"audit this repo against our agent rules"*. It replays your last 50 merged PRs, shows which ones broke your own AGENTS.md and who wrote them. No API key, nothing changes in your repo.
 
+More agentests skills land one a week.
+
 ## Skills
 
 <!-- skills:start -->
@@ -19,40 +21,6 @@ Your coding agents follow your repo's own rules. Audit merged PRs, turn AGENTS.m
 | Skill | |
 | --- | --- |
 | [agentests-audit](plugins/agentests/skills/agentests-audit/SKILL.md) | Which of your last 50 merged PRs broke your own AGENTS.md, and who wrote them. |
-| [agentests-agent-scorecard](plugins/agentests/skills/agentests-agent-scorecard/SKILL.md) | Violations per author: your coding agents next to your people. |
-
-**Set up**
-
-| Skill | |
-| --- | --- |
-| [agentests-add-rule](plugins/agentests/skills/agentests-add-rule/SKILL.md) | Your agent broke a rule again. Now it's a check. |
-
-**Every day**
-
-| Skill | |
-| --- | --- |
-| [agentests-blocked](plugins/agentests/skills/agentests-blocked/SKILL.md) | Your commit was blocked: why, the fix, or a false alarm logged. |
-| [agentests-pre-flight](plugins/agentests/skills/agentests-pre-flight/SKILL.md) | The rules for the files your agent is about to touch, before it starts. |
-| [agentests-pr-review](plugins/agentests/skills/agentests-pr-review/SKILL.md) | A review comment with the rules a PR broke, on the lines it added. |
-
-**Keep the checks honest**
-
-| Skill | |
-| --- | --- |
-| [agentests-tune](plugins/agentests/skills/agentests-tune/SKILL.md) | A check with too many false alarms gets narrower, and still catches the real ones. |
-
-**Models and cost**
-
-| Skill | |
-| --- | --- |
-| [agentests-model-swap](plugins/agentests/skills/agentests-model-swap/SKILL.md) | Change model, see exactly which verdicts change. |
-| [agentests-bench](plugins/agentests/skills/agentests-bench/SKILL.md) | Your checks across models: accuracy, consistency, speed. |
-
-**Beyond code**
-
-| Skill | |
-| --- | --- |
-| [agentests-policy](plugins/agentests/skills/agentests-policy/SKILL.md) | A business policy becomes checks an agent's action has to pass first. |
 
 ### Bref UI · `/plugin install bref-ui@lastware`
 

@@ -1,3 +1,0 @@
-# two-asserts
-
-No exceptions.

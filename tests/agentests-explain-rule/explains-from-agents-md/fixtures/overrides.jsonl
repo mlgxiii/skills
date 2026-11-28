@@ -1,2 +1,0 @@
-{"at":"2026-11-20T10:00:00.000Z","test":"no-print","assertion":"no-print-call","path":"src/acme/cli.py","reason":"print is inside the __main__ block","by":"human"}
-{"at":"2026-11-21T10:00:00.000Z","test":"no-sleep-in-tests","assertion":"no-sleep","path":"tests/test_x.py","reason":"other test","by":"agent"}

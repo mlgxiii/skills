@@ -1,1 +1,0 @@
-{"at":"2026-11-20T10:00:00Z","test":"no-mock-internals","assertion":"mocks-only-externals","path":"tests/test_clock.py","reason":"freezing the clock is allowed","by":"human"}

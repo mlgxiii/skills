@@ -1,2 +1,0 @@
-requests==2.32.3  # approved: #81
-leftpad==0.1.0

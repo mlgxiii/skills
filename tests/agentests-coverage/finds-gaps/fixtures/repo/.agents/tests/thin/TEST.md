@@ -1,3 +1,0 @@
-# thin
-
-No exceptions.

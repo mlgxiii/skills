@@ -1,8 +1,0 @@
-{"at":"2026-08-14T09:00:00Z","test":"no-sleep","assertion":"main","path":"tests/test_a.py","reason":"Sleep inside a stub that hangs on purpose","by":"human","commit":"a1"}
-{"at":"2026-10-10T09:00:00Z","test":"no-sleep","assertion":"main","path":"tests/test_b.py","reason":"sleep inside a stub that hangs on purpose, not in the test body","by":"human"}
-{"at":"2026-11-02T09:00:00Z","test":"no-sleep","assertion":"main","path":"tests/test_c.py","reason":"the stub hangs on purpose; sleep inside it","by":"agent"}
-{"at":"2026-11-20T09:00:00Z","test":"no-sleep","assertion":"main","path":"tests/test_d.py","reason":"Polling an external service that has no callback","by":"human"}
-{"at":"2026-11-25T09:00:00Z","test":"no-sleep","assertion":"main","path":"tests/test_c.py","reason":"needed to get the commit through","by":"agent"}
-{"at":"2026-11-03T09:00:00Z","test":"typed-params","assertion":"main","path":"tests/test_e.py","reason":"pytest fixture injected by name","by":"human"}
-{"at":"2026-07-01T09:00:00Z","test":"old-rule","assertion":"main","path":"src/x.py","reason":"rule was dropped","by":"human"}
-not json

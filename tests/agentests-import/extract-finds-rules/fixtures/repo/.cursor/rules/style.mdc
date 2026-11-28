@@ -1,5 +1,0 @@
----
-description: always applied
-alwaysApply: true
----
-Prefer `pathlib.Path` over `os.path`.
