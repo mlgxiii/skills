@@ -2,7 +2,7 @@
 name: extract-reads-dark-mode
 skill: bref-brand-theme
 description: extract.mjs reports dark-mode colors (resolving var() inside hsl()) and the font for text and headings.
-check: node ../../../skills/bref-ui/bref-brand-theme/scripts/extract.mjs fixtures/site.css | tr -d ' \n'
+check: node ../../../plugins/bref-ui/skills/bref-brand-theme/scripts/extract.mjs fixtures/site.css | tr -d ' \n'
 expect: "dark":{"--brand":"#f96743","--bg":"#1c1e22"}
 ---
 ## Setup

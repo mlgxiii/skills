@@ -1,0 +1,11 @@
+version: 1
+id: no-stock-phrases
+title: No stock phrases
+description: The message avoids mass-outreach openers and hype words.
+select:
+  glob: 'runs/**/*.md'
+assert:
+  - id: no-stock-phrase
+    description: No stock outreach phrase or hype word after the --- line.
+    error: Replace the stock phrase with something specific to this person.
+    grep: "\\n---\\n[\\s\\S]*([Cc]ame across your (profile|post)|[Hh]ope (this (message )?finds|you're (well|doing)|you are (well|doing)|all is well)|[Pp]ick your brain|[Tt]ouch base|[Ll]ove to (connect|add you)|[Ww]anted to reach out|[Qq]uick question|[Ss]ynerg|[Ll]everag|[Gg]ame[- ]?chang|[Rr]evolutionar|[Cc]utting[- ]edge|[Ff]ast[- ]paced)"

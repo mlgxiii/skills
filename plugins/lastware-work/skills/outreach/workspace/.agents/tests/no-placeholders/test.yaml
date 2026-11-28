@@ -1,0 +1,11 @@
+version: 1
+id: no-placeholders
+title: No placeholders
+description: The message has no unfilled template slot.
+select:
+  glob: 'runs/**/*.md'
+assert:
+  - id: no-template-slot
+    description: No unfilled template slot after the --- line.
+    error: Fill in or remove the placeholder.
+    grep: '\n---\n[\s\S]*(\[[A-Z][A-Za-z ]*\]|\{\{|\}\}|<(first ?name|name|company|role|[A-Z][a-z]+ [Nn]ame)>|\bTODO\b|\bTBD\b|XXX|[Ll]orem ipsum)'

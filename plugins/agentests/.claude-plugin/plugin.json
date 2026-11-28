@@ -1,0 +1,9 @@
+{
+	"name": "agentests",
+	"description": "Your coding agents follow your repo's own rules. Audit merged PRs, turn AGENTS.md into checks, keep them honest.",
+	"version": "0.1.0",
+	"author": {
+		"name": "Lastware"
+	},
+	"license": "MIT"
+}

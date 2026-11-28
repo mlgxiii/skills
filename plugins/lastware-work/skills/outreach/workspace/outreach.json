@@ -1,0 +1,19 @@
+{
+  "autoSend": true,
+  "dailyCap": {
+    "linkedin": 15,
+    "reddit": 5,
+    "x": 10,
+    "default": 5
+  },
+  "requiredTests": [
+    "no-placeholders",
+    "greets-by-name",
+    "no-stock-phrases",
+    "no-false-familiarity",
+    "references-activity",
+    "linkedin-note-length",
+    "brand-voice",
+    "brand-messaging"
+  ]
+}

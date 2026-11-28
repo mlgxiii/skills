@@ -1,0 +1,1 @@
+{ "autoSend": true, "dailyCap": { "linkedin": 15 }, "requiredTests": ["no-placeholders", "no-stock-phrases", "linkedin-note-length"] }

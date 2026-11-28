@@ -2,7 +2,8 @@
 // Repo checks for mlgxiii/skills.
 //   node scripts/repo.mjs check      fail if a skill or demo is missing a piece
 //   node scripts/repo.mjs projects   print the JSON list of projects CI must verify
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+//   node scripts/repo.mjs readme     rebuild the README's skill tables from the skill folders
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -10,9 +11,14 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const isDir = (p) => existsSync(join(root, p)) && statSync(join(root, p)).isDirectory();
 const dirs = (p) => (isDir(p) ? readdirSync(join(root, p)).filter((d) => !d.startsWith('.') && isDir(`${p}/${d}`)) : []);
 
-// skills/<package>/<skill>/SKILL.md, grouped by the package the skill is built on ("standalone" when none),
-// checked by an example/ project (CI builds it) and/or tests/<skill>/ (npm test).
-const skills = dirs('skills').flatMap((pkg) => dirs(`skills/${pkg}`).map((name) => ({ pkg, name, dir: `skills/${pkg}/${name}` })));
+// plugins/<plugin>/skills/<skill>/SKILL.md: shipped skills, one Claude Code plugin per package, listed in
+// .claude-plugin/marketplace.json and in the README. drafts/<plugin>/<skill>/SKILL.md: work in progress, not
+// installable yet. Both are checked by an example/ project (CI builds it) and/or tests/<skill>/ (npm test).
+const shipped = dirs('plugins').flatMap((pkg) => dirs(`plugins/${pkg}/skills`).map((name) => ({ pkg, name, dir: `plugins/${pkg}/skills/${name}`, draft: false })));
+const drafted = dirs('drafts').flatMap((pkg) => dirs(`drafts/${pkg}`).map((name) => ({ pkg, name, dir: `drafts/${pkg}/${name}`, draft: true })));
+const skills = [...shipped, ...drafted];
+const marketplace = JSON.parse(read('.claude-plugin/marketplace.json'));
+const readme = read('README.md');
 // demos/<package>/<demo>/
 const demos = dirs('demos').flatMap((pkg) => dirs(`demos/${pkg}`).map((name) => `demos/${pkg}/${name}`));
 const projects = [...skills.map((s) => `${s.dir}/example`).filter((p) => existsSync(join(root, p, 'package.json'))), ...demos];
@@ -21,14 +27,61 @@ if (process.argv[2] === 'projects') {
 	console.log(JSON.stringify(projects));
 	process.exit(0);
 }
+
+// ---- README skill tables, generated from the skill folders ----
+// The text between the markers is rebuilt from the skill folders and summaries.json.
+// `readme` writes it; `check` fails when the README is out of date.
+const START = '<!-- skills:start -->';
+const END = '<!-- skills:end -->';
+const PLUGIN_TITLES = { agentests: 'agentests', 'bref-ui': 'Bref UI', 'lastware-work': 'Lastware work' };
+// One line per skill for the README, written for people: summaries.json. Descriptions are for agents.
+const summaries = JSON.parse(read('summaries.json'));
+const summary = (name) => (summaries[name] ?? '').replace(/\|/g, '\\|');
+const table = (list) => ['| Skill | |', '| --- | --- |', ...list.map((s) => `| [${s.name}](${s.dir}/SKILL.md) | ${summary(s.name)} |`)];
+const skillTables = () => {
+	const out = [];
+	for (const pkg of dirs('plugins').sort((a, b) => (a === 'agentests' ? -1 : b === 'agentests' ? 1 : a.localeCompare(b)))) {
+		const plugin = JSON.parse(read(`plugins/${pkg}/.claude-plugin/plugin.json`));
+		const list = shipped.filter((s) => s.pkg === pkg);
+		out.push(`### ${PLUGIN_TITLES[pkg] ?? pkg} · \`/plugin install ${pkg}@lastware\``, '', plugin.description, '');
+		const groupsFile = `plugins/${pkg}/groups.json`;
+		if (existsSync(join(root, groupsFile))) {
+			const groups = JSON.parse(read(groupsFile));
+			for (const [title, names] of Object.entries(groups)) {
+				const inGroup = names.map((n) => list.find((s) => s.name === n)).filter(Boolean);
+				if (inGroup.length) out.push(`**${title}**`, '', ...table(inGroup), '');
+			}
+			const ungrouped = list.filter((s) => !Object.values(groups).flat().includes(s.name));
+			if (ungrouped.length) out.push('**Other**', '', ...table(ungrouped), '');
+		} else out.push(...table(list), '');
+	}
+	if (drafted.length) out.push('### Drafts · not installable yet', '', 'Written and checked, not yet run on real work.', '', ...table(drafted), '');
+	return out.join('\n').trimEnd();
+};
+const withTables = (text) => {
+	const a = text.indexOf(START);
+	const b = text.indexOf(END);
+	if (a === -1 || b === -1) return null;
+	return `${text.slice(0, a + START.length)}\n\n${skillTables()}\n\n${text.slice(b)}`;
+};
+if (process.argv[2] === 'readme') {
+	const next = withTables(readme);
+	if (!next) {
+		console.error(`README.md needs ${START} and ${END} markers`);
+		process.exit(2);
+	}
+	writeFileSync(join(root, 'README.md'), next);
+	console.log('README.md skill tables rebuilt.');
+	process.exit(0);
+}
+
 if (process.argv[2] !== 'check') {
-	console.error('usage: node scripts/repo.mjs check|projects');
+	console.error('usage: node scripts/repo.mjs check|projects|readme');
 	process.exit(2);
 }
 
 const errors = [];
 const warnings = [];
-const readme = read('README.md');
 
 const seen = new Map();
 for (const s of skills) {
@@ -44,9 +97,17 @@ for (const s of skills) {
 	const description = front.match(/^description:\s*(.+)$/m)?.[1].trim();
 	if (name !== s.name) errors.push(`${where}: frontmatter name is "${name}", but the folder is "${s.name}"`);
 	if (!description) errors.push(`${where}: frontmatter needs a description`);
-	if (!readme.includes(`(${where})`)) errors.push(`README.md: add ${s.name} to the skills table, linking (${where})`);
+	if (!summaries[s.name]) errors.push(`summaries.json: add a one-line summary for ${s.name}`);
+	if (!s.draft && !readme.includes(`(${where})`)) errors.push(`README.md: add ${s.name} to the skills table, linking (${where})`);
 	if (!projects.includes(`${s.dir}/example`) && !isDir(`tests/${s.name}`))
 		warnings.push(`${s.name}: nothing in this repo checks it yet (add ${s.dir}/example/ or tests/${s.name}/)`);
+}
+
+if (withTables(readme) !== readme) errors.push('README.md: skill tables are out of date (run node scripts/repo.mjs readme)');
+
+for (const pkg of dirs('plugins')) {
+	if (!existsSync(join(root, `plugins/${pkg}/.claude-plugin/plugin.json`))) errors.push(`plugins/${pkg}: missing .claude-plugin/plugin.json`);
+	if (!marketplace.plugins.some((p) => p.name === pkg && p.source === `./plugins/${pkg}`)) errors.push(`.claude-plugin/marketplace.json: list the ${pkg} plugin with source ./plugins/${pkg}`);
 }
 
 for (const p of projects) {
@@ -61,4 +122,4 @@ if (errors.length) {
 	console.error(`Repo check failed:\n${errors.map((e) => `  - ${e}`).join('\n')}`);
 	process.exit(1);
 }
-console.log(`Repo check passed: ${skills.length} skill(s), ${projects.length} project(s) to verify.`);
+console.log(`Repo check passed: ${shipped.length} shipped skill(s), ${drafted.length} draft(s), ${projects.length} project(s) to verify.`);

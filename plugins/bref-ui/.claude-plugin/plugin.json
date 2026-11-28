@@ -1,0 +1,9 @@
+{
+	"name": "bref-ui",
+	"description": "Svelte 5 interfaces with Bref UI, on brand and readable.",
+	"version": "0.1.0",
+	"author": {
+		"name": "Lastware"
+	},
+	"license": "MIT"
+}

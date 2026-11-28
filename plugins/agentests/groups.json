@@ -1,0 +1,41 @@
+{
+	"Try it on your repo": [
+		"agentests-audit",
+		"agentests-agent-scorecard",
+		"agentests-rules-health",
+		"agentests-review-mining"
+	],
+	"Set up": [
+		"agentests-import",
+		"agentests-add-rule",
+		"agentests-starter-pack",
+		"agentests-ci",
+		"agentests-warn-mode"
+	],
+	"Every day": [
+		"agentests-blocked",
+		"agentests-pre-flight",
+		"agentests-pr-review",
+		"agentests-explain-rule"
+	],
+	"Keep the checks honest": [
+		"agentests-tune",
+		"agentests-stale-check",
+		"agentests-override-report",
+		"agentests-guard-tests",
+		"agentests-coverage"
+	],
+	"Models and cost": [
+		"agentests-model-swap",
+		"agentests-bench",
+		"agentests-cost-report"
+	],
+	"Beyond code": [
+		"agentests-policy",
+		"agentests-brand-voice",
+		"agentests-claims",
+		"agentests-docs-match",
+		"agentests-security",
+		"agentests-memory-rules"
+	]
+}
