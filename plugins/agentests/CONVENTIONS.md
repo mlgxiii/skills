@@ -28,6 +28,20 @@ tests/<name>/<case>/
 - When agentests 1.0.1 lacks a feature the skill needs, implement it in the skill's script and say
   so in one line: "Until agentests does X itself, `scripts/y.mjs` does it."
 
+## Voice
+
+Every SKILL.md is written in the founder's voice (Marie, /Users/mariegerard/Documents/ceo-os/company/voice/founder.md):
+
+- Open with one or two lines on what the skill does for the user, said plainly. Then the steps.
+- Short, direct sentences. One idea per step. Cut what the agent doesn't need: version history,
+  planned features, background, repeated warnings.
+- No filler openers ("So,", "Then", "Basically", "Simply", "Note that"). Each sentence stands on its own.
+- No set-up contrasts ("X is the easy part, the hard part is Y"). State the point.
+- No hype, no em dashes (use a colon, comma or full stop), no emoji.
+- "Essentially" is hers, for summing up what something comes down to. Use it once at most.
+- Aim for under 120 lines. Move long reference material (schemas, edge cases) to a `reference.md`
+  next to SKILL.md and point to it.
+
 ## agentests 1.0.1, the facts to build on
 
 - CLI: `init`, `compile [id]` (prints a prompt; calls no model), `validate [id]`, `list`, `eval [id]`,
