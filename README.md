@@ -36,8 +36,8 @@ Business work you can trust an agent with: every claim sourced, every message ch
 
 | Skill | |
 | --- | --- |
-| [outreach](plugins/lastware-work/skills/outreach/SKILL.md) | Messages in your voice, sent only when they pass your checks. |
 | [content-distribution](plugins/lastware-work/skills/content-distribution/SKILL.md) | Turn real work into evidence-backed content, then adapt it for every relevant channel. |
+| [outreach](plugins/lastware-work/skills/outreach/SKILL.md) | Messages in your voice, sent only when they pass your checks. |
 
 ### Drafts · not installable yet
 
