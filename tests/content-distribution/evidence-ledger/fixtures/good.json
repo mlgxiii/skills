@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "claim_coverage_reviewed": true,
+  "evidence": [
+    {
+      "id": "decision-lab-run",
+      "kind": "experiment-output",
+      "source": "experiments/decision-lab terminal transcript, 2026-12-09",
+      "verified": true,
+      "provider": "openai/gpt-6-luna",
+      "sample_size": 4
+    },
+    {
+      "id": "javier-zeropoint-conversation",
+      "kind": "direct-conversation",
+      "source": "Conversation notes with Javier about ZeroPoint, 2026-12-09",
+      "verified": true
+    }
+  ],
+  "claims": [
+    {
+      "id": "recorded-provider",
+      "text": "The recorded demo used OpenAI / GPT-6 Luna.",
+      "classification": "observed",
+      "evidence_ids": [
+        "decision-lab-run"
+      ],
+      "provider": "openai/gpt-6-luna"
+    },
+    {
+      "id": "decision-result",
+      "text": "Binary was correct on 1/4 and ternary on 4/4 labeled decision points.",
+      "classification": "measured",
+      "evidence_ids": [
+        "decision-lab-run"
+      ],
+      "provider": "openai/gpt-6-luna",
+      "sample_size": 4
+    },
+    {
+      "id": "javier-feedback",
+      "text": "Javier discussed ZeroPoint's implicit abstention approach.",
+      "classification": "external-feedback",
+      "evidence_ids": [
+        "javier-zeropoint-conversation"
+      ]
+    },
+    {
+      "id": "future-direction",
+      "text": "A task-specific implicit abstention approach may be worth exploring.",
+      "classification": "hypothesis",
+      "evidence_ids": [
+        "javier-zeropoint-conversation"
+      ],
+      "framing": "exploration"
+    }
+  ],
+  "drafts": [
+    {
+      "platform": "x",
+      "angle": "What the small controlled experiment showed",
+      "text": "I ran a small experiment comparing binary and ternary decisions. The recorded run used OpenAI / GPT-6 Luna.",
+      "claim_ids": [
+        "recorded-provider",
+        "decision-result"
+      ]
+    },
+    {
+      "platform": "reddit",
+      "community": "r/MLOps",
+      "community_rules_checked": true,
+      "rules_source": "https://www.reddit.com/r/MLOps/about/rules/",
+      "community_vibe_checked": true,
+      "vibe_source": "https://www.reddit.com/r/MLOps/",
+      "repo_link_policy": "allowed-in-post",
+      "angle": "Handling unavailable evidence in production verification",
+      "text": "A production verifier can return an unsupported decision when evidence is unavailable. In my controlled experiment, the recorded run used OpenAI / GPT-6 Luna.",
+      "claim_ids": [
+        "recorded-provider",
+        "decision-result"
+      ]
+    }
+  ]
+}

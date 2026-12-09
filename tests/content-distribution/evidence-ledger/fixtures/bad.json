@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "claim_coverage_reviewed": false,
+  "evidence": [
+    {
+      "id": "decision-lab-run",
+      "kind": "experiment-output",
+      "source": "terminal output",
+      "verified": false,
+      "provider": "openai/gpt-6-luna",
+      "sample_size": 4
+    }
+  ],
+  "claims": [
+    {
+      "id": "wrong-provider",
+      "text": "Jev achieved 4/4 in the recorded demo.",
+      "classification": "measured",
+      "evidence_ids": [
+        "decision-lab-run"
+      ],
+      "provider": "Jev",
+      "sample_size": 5
+    },
+    {
+      "id": "untested-claim",
+      "text": "ZeroPoint was benchmarked and improved abstention.",
+      "classification": "observed",
+      "evidence_ids": [
+        "missing-source"
+      ]
+    },
+    {
+      "id": "unmarked-hypothesis",
+      "text": "A new abstention model will outperform existing models.",
+      "classification": "hypothesis",
+      "evidence_ids": []
+    }
+  ],
+  "drafts": [
+    {
+      "platform": "x",
+      "angle": "Product announcement",
+      "text": "Agentests is the first sentence of this post.",
+      "claim_ids": [
+        "wrong-provider"
+      ]
+    },
+    {
+      "platform": "reddit",
+      "community": "r/MLOps",
+      "community_rules_checked": false,
+      "rules_source": "",
+      "community_vibe_checked": false,
+      "vibe_source": "",
+      "repo_link_policy": "weekly-thread",
+      "angle": "Production reliability",
+      "text": "I tested this. https://github.com/feuersteiner/agentests",
+      "claim_ids": [
+        "wrong-provider",
+        "untested-claim"
+      ]
+    }
+  ]
+}
